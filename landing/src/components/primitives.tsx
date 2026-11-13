@@ -348,34 +348,4 @@ export function WavyDivider({ className }: { className?: string }) {
 }
 
 
-const AVATAR_TONES = ["#ffd4d4", "#cfe0f5", "#fff3b0", "#d6f0d6", "#e9d6f5"];
-export function AvatarStack({ count = 5 }: { count?: number }) {
-	return (
-		<div className="flex -space-x-4">
-			{Array.from({ length: count }).map((_, i) => (
-				<span
-					key={i}
-					className="grid h-11 w-11 place-items-center rounded-full border-2 border-ink"
-					style={{
-						background: AVATAR_TONES[i % AVATAR_TONES.length],
-						zIndex: count - i,
-					}}
-				>
-					<svg
-						viewBox="0 0 24 24"
-						className="h-7 w-7"
-						fill="none"
-						stroke="var(--color-ink)"
-						strokeWidth="1.8"
-						strokeLinecap="round"
-					>
-						<circle cx="12" cy="9" r="4" />
-						<path d="M5 21 Q12 14 19 21" />
-					</svg>
-				</span>
-			))}
-		</div>
-	);
-}
-
 export { cx };

@@ -3,14 +3,10 @@ import { Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { LinkButton, cx } from "./primitives";
 import { radius } from "../lib/tokens";
+import { content } from "../content";
 
-const LINKS = [
-	{ label: "Features", href: "#features" },
-	{ label: "How it works", href: "#how" },
-	{ label: "Board", href: "#product" },
-	{ label: "Pricing", href: "#pricing" },
-	{ label: "Notes", href: "#notes" },
-];
+const LINKS = content.nav.links;
+const CTA = content.nav.cta;
 
 export function Nav() {
 	const [open, setOpen] = useState(false);
@@ -29,7 +25,7 @@ export function Nav() {
 				className="mx-auto flex max-w-5xl items-center justify-between border-2 border-ink bg-paper/90 px-4 py-2.5 shadow-[var(--shadow-hard-sm)] backdrop-blur md:px-6"
 				style={{ borderRadius: radius.wobblyPill }}
 			>
-				<a href="#top" aria-label="Scribbly home" className="shrink-0">
+				<a href="#top" aria-label={`${content.brand} home`} className="shrink-0">
 					<Logo />
 				</a>
 
@@ -48,8 +44,8 @@ export function Nav() {
 				</ul>
 
 				<div className="hidden md:block">
-					<LinkButton href="#pricing" className="h-11 px-5 text-lg">
-						Grab a marker
+					<LinkButton href={CTA.href} className="h-11 px-5 text-lg">
+						{CTA.label}
 					</LinkButton>
 				</div>
 
@@ -105,11 +101,11 @@ export function Nav() {
 						))}
 						<li className="mt-1">
 							<LinkButton
-								href="#pricing"
+								href={CTA.href}
 								onClick={() => setOpen(false)}
 								className="w-full"
 							>
-								Grab a marker
+								{CTA.label}
 							</LinkButton>
 						</li>
 					</ul>
