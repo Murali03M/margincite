@@ -1,16 +1,10 @@
-import { Check } from "lucide-react";
+import { Clock } from "lucide-react";
 import { Card, StickyTag, Tape } from "./primitives";
+import { content } from "../content";
 import { useReveal } from "../lib/reveal";
 import { radius } from "../lib/tokens";
 
-const CHECKS = [
-	"Drag-anywhere sticky notes in 6 paper colors",
-	"Pressure-style ink pen with a real eraser",
-	"Live cursors that look like tiny pencils",
-	"One-tap “tidy up” to align the chaos",
-	"Version history back to the very first stroke",
-	"Export as a poster, PDF, or live link",
-];
+const product = content.product;
 
 export function ProductDetail() {
 	const { ref, shown } = useReveal<HTMLDivElement>();
@@ -20,7 +14,6 @@ export function ProductDetail() {
 				ref={ref}
 				className="mx-auto grid max-w-5xl items-center gap-12 md:grid-cols-2"
 			>
-				{}
 				<div
 					className="transition-all duration-500"
 					style={{
@@ -28,33 +21,28 @@ export function ProductDetail() {
 						transform: shown ? "translateX(0)" : "translateX(-24px)",
 					}}
 				>
-					<StickyTag color="muted" tilt="rotate-1">
-						A closer look at the board
-					</StickyTag>
-					<h2 className="mt-6 text-4xl text-ink md:text-5xl">
-						It behaves like paper.
-						<br /> It just never tears.
-					</h2>
-					<p className="mt-6 text-lg text-ink/80 md:text-xl">
-						<span
-							className="float-left mr-3 mt-1 font-[var(--font-marker)] text-6xl font-bold leading-[0.8] text-accent"
-							aria-hidden
-						>
-							S
-						</span>
-						cribbly keeps the good parts of a physical whiteboard ,  the speed,
-						the mess, the permission to be wrong ,  and quietly removes the bad
-						ones. Notes don't fall off. Markers don't dry out. And when the wall
-						fills up, it just gets bigger. Pan out and your whole quarter of
-						thinking is still right there, exactly where you left it.
+					<h2 className="text-4xl text-ink md:text-5xl">{product.heading}</h2>
+					<p className="mt-6 text-lg text-ink/80 md:text-xl">{product.intro}</p>
+					<p
+						className="mt-6 border-l-4 border-accent pl-4 text-lg text-ink md:text-xl"
+					>
+						{product.honesty}
 					</p>
-					<p className="mt-4 text-lg text-ink/70">
-						No accounts to wrangle, no onboarding tour. Open a board, hand out
-						the link, and start making a beautiful mess together.
-					</p>
+
+					<h3 className="mt-10 inline-flex items-center gap-2 text-2xl text-ink">
+						<Clock size={22} strokeWidth={2.75} aria-hidden />
+						{product.coming.heading}
+					</h3>
+					<ul
+						aria-label={product.coming.heading}
+						className="mt-3 list-disc space-y-2 pl-6 text-lg text-ink/75"
+					>
+						{product.coming.items.map((item) => (
+							<li key={item}>{item}</li>
+						))}
+					</ul>
 				</div>
 
-				{}
 				<div
 					className="relative transition-all duration-500"
 					style={{
@@ -63,13 +51,13 @@ export function ProductDetail() {
 						transitionDelay: "120ms",
 					}}
 				>
-					{}
-					<span
-						className="absolute -left-3 -top-5 z-10 -rotate-6 border-2 border-ink bg-postit px-4 py-1.5 font-[var(--font-marker)] text-lg shadow-[var(--shadow-hard-sm)]"
-						style={{ borderRadius: radius.wobblyMd }}
+					<StickyTag
+						color="pen"
+						tilt="-rotate-6"
+						className="absolute -left-3 -top-5 z-10 font-[var(--font-marker)]"
 					>
-						in the box →
-					</span>
+						{product.tag}
+					</StickyTag>
 
 					<Card
 						postit
@@ -79,19 +67,19 @@ export function ProductDetail() {
 						radiusValue={radius.wobblyLg}
 					>
 						<Tape />
-						<ul className="space-y-4">
-							{CHECKS.map((c) => (
-								<li key={c} className="flex items-start gap-3">
-									<span
-										className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center border-2 border-ink bg-card text-pen"
-										style={{ borderRadius: radius.blob }}
-									>
-										<Check size={17} strokeWidth={3.25} />
-									</span>
-									<span className="text-lg text-ink md:text-xl">{c}</span>
-								</li>
+						<h3 className="text-2xl text-ink md:text-[1.7rem]">
+							{product.note.title}
+						</h3>
+						<dl className="mt-5 space-y-4">
+							{product.note.parts.map((part) => (
+								<div key={part.label}>
+									<dt className="font-[var(--font-marker)] text-lg text-pen">
+										{part.label}
+									</dt>
+									<dd className="m-0 text-lg text-ink md:text-xl">{part.body}</dd>
+								</div>
 							))}
-						</ul>
+						</dl>
 					</Card>
 				</div>
 			</div>

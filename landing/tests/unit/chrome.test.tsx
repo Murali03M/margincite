@@ -49,8 +49,7 @@ it("renders the footer without the removed sections", () => {
 	expect(container.querySelector('a[href="#pricing"], a[href="#notes"]')).toBeNull();
 });
 
-// Fails until Task 3 rewrites the features, how-it-works and product sections.
-it.fails("leaves no reference text anywhere on the page", () => {
+it("leaves no reference text anywhere on the page", () => {
 	const { container } = render(<App />);
 	expect(container.textContent).not.toMatch(/scribbly|12,400|brainstorm/i);
 });
