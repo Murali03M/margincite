@@ -12,6 +12,9 @@ use crate::envelope::Envelope;
 use crate::error::AppError;
 use crate::AppState;
 
+/// Sites one workspace may hold.
+const MAX_SITES: i64 = 25;
+
 #[derive(Deserialize)]
 struct CreateSite {
     url: String,
@@ -38,6 +41,12 @@ async fn create_site(
     Json(body): Json<CreateSite>,
 ) -> Result<(StatusCode, Json<Envelope<CreatedSite>>), AppError> {
     let scope = SiteScope::parse(&body.url).map_err(|err| AppError::Invalid(err.to_string()))?;
+    if repo::count(&state.pool, principal.workspace_id).await? >= MAX_SITES {
+        return Err(AppError::Conflict(
+            "You have reached the limit of 25 sites. Delete one to add another.".into(),
+        ));
+    }
+    crate::crawl::routes::ensure_daily_allowance(&state.pool, principal.workspace_id).await?;
     let site = repo::create(&state.pool, principal.workspace_id, &scope, body.name).await?;
     let first_crawl_id =
         crate::crawl::routes::start_for_site(&state, principal.workspace_id, site.id, "first")

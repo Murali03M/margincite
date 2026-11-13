@@ -6,6 +6,7 @@ export const STOP_SENTENCES: Record<StopReason, string> = {
 	page_cap: "The crawl stopped at the page limit, so some pages were not read.",
 	robots_blocked: "This site's robots.txt blocks Margincite, so no pages were read.",
 	site_unreachable: "The site could not be reached, so no pages were read.",
+	time_limit: "Stopped at the 30 minute limit. The pages crawled so far are kept.",
 };
 
 export function pagesText(count: number): string {
@@ -29,6 +30,7 @@ export function crawlWord(crawl: Crawl | null): string {
 		page_cap: "Stopped at limit",
 		robots_blocked: "Blocked",
 		site_unreachable: "Unreachable",
+		time_limit: "Stopped at limit",
 	};
 	return crawl.stop_reason ? words[crawl.stop_reason] : "Finished";
 }

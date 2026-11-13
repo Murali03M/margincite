@@ -15,7 +15,7 @@ export type Site = {
 export type CreatedSite = Site & { first_crawl_id: string };
 
 export type CrawlStatus = "queued" | "running" | "completed" | "failed";
-export type StopReason = "finished" | "page_cap" | "robots_blocked" | "site_unreachable";
+export type StopReason = "finished" | "page_cap" | "robots_blocked" | "site_unreachable" | "time_limit";
 
 export type Crawl = {
 	id: string;
@@ -23,7 +23,7 @@ export type Crawl = {
 	status: CrawlStatus;
 	trigger: "manual" | "scheduled" | "first";
 	stop_reason: StopReason | null;
-	robots_txt: string | null;
+	robots_txt_found: boolean;
 	sitemap_found: boolean;
 	llms_txt_found: boolean;
 	pages_crawled: number;

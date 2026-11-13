@@ -44,6 +44,10 @@ pub struct PageFacts {
 }
 
 const TEXT_LIMIT: usize = 200_000;
+/// A crafted page cannot make one page's facts grow without bound.
+const MAX_LINKS: usize = 2_000;
+const MAX_IMAGES: usize = 500;
+const MAX_JSON_LD_BLOCKS: usize = 50;
 
 pub fn extract(html: &str, page_url: &Url) -> PageFacts {
     let document = Html::parse_document(html);
@@ -212,6 +216,7 @@ fn links(document: &Html, page_url: &Url) -> Vec<Link> {
                     .any(|part| part.eq_ignore_ascii_case("nofollow")),
             })
         })
+        .take(MAX_LINKS)
         .collect()
 }
 
@@ -240,17 +245,19 @@ fn images(document: &Html) -> Vec<Image> {
             src: el.attr("src").unwrap_or("").to_string(),
             alt: el.attr("alt").map(str::to_string),
         })
+        .take(MAX_IMAGES)
         .collect()
 }
 
 fn structured_data(document: &Html) -> (Vec<serde_json::Value>, u32) {
     let mut values = Vec::new();
     let mut errors = 0;
-    for el in document.select(&sel("script")) {
-        let kind = el.attr("type").unwrap_or("");
-        if !kind.eq_ignore_ascii_case("application/ld+json") {
-            continue;
-        }
+    let script = sel("script");
+    let blocks = document.select(&script).filter(|el| {
+        el.attr("type")
+            .is_some_and(|kind| kind.eq_ignore_ascii_case("application/ld+json"))
+    });
+    for el in blocks.take(MAX_JSON_LD_BLOCKS) {
         let raw = el.text().collect::<String>();
         match serde_json::from_str(&raw) {
             Ok(value) => values.push(value),
@@ -445,5 +452,40 @@ mod tests {
     fn cuts_very_long_text_at_the_limit() {
         let facts = extract(&format!("<body>{}</body>", "a".repeat(250_000)), &page());
         assert_eq!(facts.text.chars().count(), TEXT_LIMIT);
+    }
+
+    #[test]
+    fn keeps_at_most_2000_links() {
+        let html: String = (0..3000)
+            .map(|n| format!(r#"<a href="/p{n}">p</a>"#))
+            .collect();
+        assert_eq!(extract(&html, &page()).links.len(), 2000);
+    }
+
+    #[test]
+    fn keeps_at_most_500_images() {
+        let html: String = (0..800)
+            .map(|n| format!(r#"<img src="/i{n}.png">"#))
+            .collect();
+        assert_eq!(extract(&html, &page()).images.len(), 500);
+    }
+
+    #[test]
+    fn keeps_at_most_50_json_ld_blocks() {
+        let html: String = (0..120)
+            .map(|n| format!(r#"<script type="application/ld+json">{{"n":{n}}}</script>"#))
+            .collect();
+        let facts = extract(&html, &page());
+        assert_eq!(facts.structured_data.len(), 50);
+        assert_eq!(facts.structured_data_errors, 0);
+    }
+
+    #[test]
+    fn broken_json_ld_blocks_count_toward_the_50() {
+        let html: String = (0..120)
+            .map(|_| r#"<script type="application/ld+json">{nope</script>"#)
+            .collect();
+        let facts = extract(&html, &page());
+        assert_eq!(facts.structured_data_errors, 50);
     }
 }

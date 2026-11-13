@@ -55,6 +55,7 @@ test("each_stop_reason_has_its_own_sentence", async () => {
 		page_cap: /stopped at the page limit/i,
 		robots_blocked: /robots\.txt blocks/i,
 		site_unreachable: /could not be reached/i,
+		time_limit: /stopped at the 30 minute limit\. the pages crawled so far are kept\./i,
 	};
 	setToken("good-token");
 	for (const [reason, sentence] of Object.entries(expected) as [StopReason, RegExp][]) {

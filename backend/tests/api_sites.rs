@@ -142,3 +142,38 @@ async fn deleting_a_site_removes_it(pool: PgPool) {
     .unwrap();
     assert_eq!(read.status(), 404);
 }
+
+#[sqlx::test]
+async fn the_26th_site_is_a_409(pool: PgPool) {
+    let app = common::spawn_app(pool.clone()).await;
+    let first = add_site(&app, "test-token", "site0.example").await;
+    let body: serde_json::Value = first.json().await.unwrap();
+    let workspace_id: uuid::Uuid =
+        sqlx::query_scalar("SELECT workspace_id FROM sites WHERE id = $1")
+            .bind(uuid::Uuid::parse_str(body["data"]["id"].as_str().unwrap()).unwrap())
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    for n in 1..25 {
+        sqlx::query(
+            "INSERT INTO sites (id, workspace_id, root_url, host, path_prefix, display_name)
+             VALUES ($1, $2, $3, $4, '/', $4)",
+        )
+        .bind(uuid::Uuid::new_v4())
+        .bind(workspace_id)
+        .bind(format!("https://site{n}.example/"))
+        .bind(format!("site{n}.example"))
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let response = add_site(&app, "test-token", "one-too-many.example").await;
+    assert_eq!(response.status(), 409);
+    let body: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(
+        body["error"],
+        "You have reached the limit of 25 sites. Delete one to add another."
+    );
+    let other = add_site(&app, "other-token", "one-too-many.example").await;
+    assert_eq!(other.status(), 201);
+}

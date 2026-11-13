@@ -27,6 +27,7 @@ fn deps(pool: PgPool) -> CrawlDeps {
         settings: CrawlSettings {
             concurrency: 2,
             delay: Duration::ZERO,
+            ..CrawlSettings::default()
         },
     }
 }

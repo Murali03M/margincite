@@ -72,6 +72,7 @@ fn deps(pool: PgPool, renderer: Arc<dyn Renderer>) -> CrawlDeps {
         settings: CrawlSettings {
             concurrency: 2,
             delay: Duration::ZERO,
+            ..CrawlSettings::default()
         },
     }
 }
@@ -485,7 +486,7 @@ async fn stores_robots_text_and_whether_llms_txt_exists(pool: PgPool) {
     mount_page(&server, "/", "home").await;
     let (workspace_id, site_id) = begin(&pool, &server, 500).await;
     let crawl = crawl(&deps(pool, no_render()), workspace_id, site_id).await;
-    assert!(crawl.robots_txt.unwrap().contains("User-agent"));
+    assert!(crawl.robots_txt_found);
     assert!(crawl.llms_txt_found);
 }
 
@@ -506,4 +507,34 @@ async fn tracking_parameters_do_not_create_duplicate_pages(pool: PgPool) {
         .unwrap();
     let copies = pages.iter().filter(|page| page.url.contains("/a")).count();
     assert_eq!(copies, 1);
+}
+
+#[sqlx::test]
+async fn a_crawl_stops_at_its_time_limit_and_keeps_its_pages(pool: PgPool) {
+    let server = MockServer::start().await;
+    let links: String = (0..30)
+        .map(|n| format!(r#"<a href="/p{n}">p</a>"#))
+        .collect();
+    mount_page(&server, "/", &links).await;
+    Mock::given(method("GET"))
+        .and(wiremock::matchers::path_regex(r"^/p\d+$"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw("page", "text/html")
+                .set_delay(Duration::from_millis(300)),
+        )
+        .mount(&server)
+        .await;
+    let (workspace_id, site_id) = begin(&pool, &server, 500).await;
+    let mut limited = deps(pool.clone(), no_render());
+    limited.settings.time_limit = Duration::from_millis(800);
+    let crawl = crawl(&limited, workspace_id, site_id).await;
+    assert_eq!(crawl.status, "completed");
+    assert_eq!(crawl.stop_reason.as_deref(), Some("time_limit"));
+    assert!(crawl.pages_crawled >= 2, "{}", crawl.pages_crawled);
+    assert!(crawl.pages_crawled < 31, "{}", crawl.pages_crawled);
+    let pages = repo::list_pages(&pool, workspace_id, crawl.id)
+        .await
+        .unwrap();
+    assert_eq!(pages.len() as i32, crawl.pages_crawled);
 }

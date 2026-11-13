@@ -45,6 +45,14 @@ pub async fn create(
     }
 }
 
+pub async fn count(pool: &PgPool, workspace_id: Uuid) -> Result<i64, AppError> {
+    sqlx::query_scalar("SELECT COUNT(*) FROM sites WHERE workspace_id = $1")
+        .bind(workspace_id)
+        .fetch_one(pool)
+        .await
+        .map_err(|err| AppError::Internal(err.into()))
+}
+
 pub async fn list(pool: &PgPool, workspace_id: Uuid) -> Result<Vec<Site>, AppError> {
     sqlx::query_as(
         "SELECT id, root_url, host, path_prefix, display_name, page_cap

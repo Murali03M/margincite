@@ -24,23 +24,25 @@ Every response is one envelope:
 
 - `GET /sites` → `Site[]`, no meta
 - `GET /sites/{id}` → `Site`
-- `POST /sites` with `{ "url": string, "name"?: string }` → 201 `Site & { first_crawl_id }`. 422 for an address that is not a public website, 409 if already added.
+- `POST /sites` with `{ "url": string, "name"?: string }` → 201 `Site & { first_crawl_id }`. 422 for an address that is not a public website, 409 if already added or when the workspace already has 25 sites ("You have reached the limit of 25 sites. Delete one to add another."), 429 once the 10 crawls of the day are used.
 - `DELETE /sites/{id}` → `{ deleted: true }`
 
 ## Crawls
 
-`Crawl = { id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found, pages_crawled, pages_failed, error, score, html_pages }`
+`Crawl = { id, site_id, status, trigger, stop_reason, robots_txt_found, sitemap_found, llms_txt_found, pages_crawled, pages_failed, error, score, html_pages }`
 
 - `status`: `"queued" | "running" | "completed" | "failed"`
 - `trigger`: `"manual" | "scheduled" | "first"`
-- `stop_reason`: `"finished" | "page_cap" | "robots_blocked" | "site_unreachable" | null`
+- `stop_reason`: `"finished" | "page_cap" | "robots_blocked" | "site_unreachable" | "time_limit" | null`
 - `score`: integer 0 to 100, or `null`
-- `robots_txt`, `error`: string or `null`
+- `time_limit`: the crawl ran for 30 minutes and stopped. It ends as `completed` and keeps the pages it read.
+- `robots_txt_found`: boolean, whether the site has a robots.txt. The file's text is never sent.
+- `error`: string or `null`
 
 Endpoints:
 
 - `GET /sites/{id}/crawls` → paged `Crawl[]`, newest first
-- `POST /sites/{id}/crawls` → 202 `Crawl`. 409 while a crawl is queued or running, 429 after 10 manual crawls in a day.
+- `POST /sites/{id}/crawls` → 202 `Crawl`. 409 while a crawl is queued or running, 429 after 10 crawls in a day, a site's first crawl included.
 - `GET /crawls/{id}` → `Crawl`
 
 ## Pages

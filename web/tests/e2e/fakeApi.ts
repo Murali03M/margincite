@@ -24,7 +24,7 @@ function crawl(status: "running" | "completed", pages: number) {
 		status,
 		trigger: "first",
 		stop_reason: status === "completed" ? "finished" : null,
-		robots_txt: null,
+		robots_txt_found: false,
 		sitemap_found: true,
 		llms_txt_found: false,
 		pages_crawled: pages,

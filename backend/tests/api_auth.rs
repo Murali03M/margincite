@@ -92,3 +92,39 @@ async fn health_needs_no_token(pool: PgPool) {
         .unwrap();
     assert_eq!(response.status(), 200);
 }
+
+#[sqlx::test]
+async fn many_bogus_tokens_from_one_address_share_one_allowance(pool: PgPool) {
+    let app = common::spawn_app(pool).await;
+    for n in 0..120 {
+        let status = authed(&app, &format!("bogus-{n}"))
+            .send()
+            .await
+            .unwrap()
+            .status();
+        assert_eq!(status, 401, "request {n}");
+    }
+    let limited = authed(&app, "bogus-another").send().await.unwrap();
+    assert_eq!(limited.status(), 429);
+}
+
+#[sqlx::test]
+async fn requests_without_a_token_share_the_same_address_allowance(pool: PgPool) {
+    let app = common::spawn_app(pool).await;
+    let url = format!("http://{}/api/v1/me", app.addr);
+    for _ in 0..120 {
+        assert_eq!(app.client.get(&url).send().await.unwrap().status(), 401);
+    }
+    assert_eq!(app.client.get(&url).send().await.unwrap().status(), 429);
+}
+
+#[sqlx::test]
+async fn health_is_never_rate_limited(pool: PgPool) {
+    let app = common::spawn_app(pool).await;
+    let url = format!("http://{}/healthz", app.addr);
+    for _ in 0..150 {
+        assert_eq!(app.client.get(&url).send().await.unwrap().status(), 200);
+    }
+    let me = authed(&app, "test-token").send().await.unwrap();
+    assert_eq!(me.status(), 200);
+}

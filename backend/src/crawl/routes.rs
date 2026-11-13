@@ -13,6 +13,8 @@ use crate::error::AppError;
 use crate::jobs::queue;
 use crate::AppState;
 
+const DAILY_CRAWLS: i64 = 10;
+
 #[derive(Deserialize)]
 struct PageQuery {
     page: Option<i64>,
@@ -51,6 +53,20 @@ pub async fn start_for_site(
     Ok(crawl_id)
 }
 
+/// A workspace may start 10 crawls a day, first crawls included.
+pub async fn ensure_daily_allowance(
+    pool: &sqlx::PgPool,
+    workspace_id: Uuid,
+) -> Result<(), AppError> {
+    let used = repo::limited_crawls_today(pool, workspace_id).await?;
+    if used >= DAILY_CRAWLS {
+        return Err(AppError::DailyLimit(
+            "You have used today's 10 crawls. Try again tomorrow.".into(),
+        ));
+    }
+    Ok(())
+}
+
 async fn start_crawl(
     State(state): State<AppState>,
     principal: Principal,
@@ -62,12 +78,7 @@ async fn start_crawl(
             "A crawl of this site is already running.".into(),
         ));
     }
-    let used = repo::manual_crawls_today(&state.pool, principal.workspace_id).await?;
-    if used >= 10 {
-        return Err(AppError::DailyLimit(
-            "You have used today's 10 crawls. Try again tomorrow.".into(),
-        ));
-    }
+    ensure_daily_allowance(&state.pool, principal.workspace_id).await?;
     let crawl_id = start_for_site(&state, principal.workspace_id, site_id, "manual").await?;
     let crawl = repo::get_crawl(&state.pool, principal.workspace_id, crawl_id).await?;
     Ok((StatusCode::ACCEPTED, Json(Envelope::ok(crawl))))

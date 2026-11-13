@@ -82,6 +82,13 @@ impl FromRequestParts<AppState> for Principal {
         if bearer.is_empty() {
             return Err(AppError::Unauthorized);
         }
-        state.auth.authenticate(bearer).await
+        let principal = state.auth.authenticate(bearer).await?;
+        if !state
+            .workspace_limiter
+            .allow(&principal.workspace_id.to_string())
+        {
+            return Err(AppError::RateLimited);
+        }
+        Ok(principal)
     }
 }

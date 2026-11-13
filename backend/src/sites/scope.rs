@@ -51,11 +51,14 @@ impl SiteScope {
         })
     }
 
+    /// Whether `url` is on this site's host, ignoring a leading `www.`.
+    pub fn same_host(&self, url: &Url) -> bool {
+        url.host_str()
+            .is_some_and(|host| bare_host(host) == self.host)
+    }
+
     pub fn contains(&self, url: &Url) -> bool {
-        let Some(host) = url.host_str() else {
-            return false;
-        };
-        if bare_host(host) != self.host {
+        if !self.same_host(url) {
             return false;
         }
         let path = url.path().trim_end_matches('/');

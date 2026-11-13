@@ -29,6 +29,51 @@ pub async fn enqueue(
     Ok(id)
 }
 
+/// Queues a site's next scheduled crawl unless a crawl job for that site is
+/// already waiting, whether it came from a schedule or a person. One statement,
+/// so two crawls finishing together still queue one job. Returns whether a job
+/// was queued.
+pub async fn enqueue_crawl_unless_queued(
+    pool: &sqlx::PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+    run_at: OffsetDateTime,
+) -> anyhow::Result<bool> {
+    let payload = serde_json::json!({
+        "workspace_id": workspace_id,
+        "site_id": site_id,
+        "trigger": "scheduled"
+    });
+    let result = sqlx::query(
+        "INSERT INTO jobs (id, kind, payload, status, run_at)
+         SELECT $1, 'crawl', $2, 'queued', $3
+         WHERE NOT EXISTS (
+             SELECT 1 FROM jobs j
+             WHERE j.kind = 'crawl' AND j.status = 'queued'
+               AND (j.payload->>'site_id' = $4
+                    OR j.payload->>'crawl_id' IN (
+                        SELECT c.id::text FROM crawls c WHERE c.site_id = $5)))",
+    )
+    .bind(Uuid::new_v4())
+    .bind(&payload)
+    .bind(run_at)
+    .bind(site_id.to_string())
+    .bind(site_id)
+    .execute(pool)
+    .await?;
+    Ok(result.rows_affected() == 1)
+}
+
+/// Remembers which crawl a job is running, so a retry of the job reuses it.
+pub async fn attach_crawl(pool: &sqlx::PgPool, id: Uuid, crawl_id: Uuid) -> anyhow::Result<()> {
+    sqlx::query("UPDATE jobs SET payload = payload || $2 WHERE id = $1")
+        .bind(id)
+        .bind(serde_json::json!({ "crawl_id": crawl_id }))
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 pub async fn claim(pool: &sqlx::PgPool, worker: &str) -> anyhow::Result<Option<Job>> {
     let job = sqlx::query_as::<_, Job>(
         "UPDATE jobs
@@ -58,13 +103,15 @@ pub async fn complete(pool: &sqlx::PgPool, id: Uuid) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub async fn fail(pool: &sqlx::PgPool, id: Uuid, error: &str) -> anyhow::Result<()> {
+/// Records a failed attempt. Returns true when the job has failed for good.
+pub async fn fail(pool: &sqlx::PgPool, id: Uuid, error: &str) -> anyhow::Result<bool> {
     let attempts: i32 = sqlx::query_scalar("SELECT attempts FROM jobs WHERE id = $1")
         .bind(id)
         .fetch_one(pool)
         .await?;
     if attempts >= 3 {
-        dead(pool, id, error).await
+        dead(pool, id, error).await?;
+        Ok(true)
     } else {
         let delay_secs: i64 = if attempts <= 1 { 60 } else { 300 };
         sqlx::query(
@@ -78,7 +125,7 @@ pub async fn fail(pool: &sqlx::PgPool, id: Uuid, error: &str) -> anyhow::Result<
         .bind(error)
         .execute(pool)
         .await?;
-        Ok(())
+        Ok(false)
     }
 }
 

@@ -2,9 +2,13 @@ use serde_json::Value;
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use super::clean::{strip_nul, strip_nul_json, strip_nul_owned};
 use crate::checks::{CrawlContext, PageView};
 use crate::crawl::extract::PageFacts;
 use crate::error::AppError;
+
+/// How much of a robots.txt is kept.
+const ROBOTS_TXT_LIMIT: usize = 500_000;
 
 #[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]
 pub struct Crawl {
@@ -13,7 +17,8 @@ pub struct Crawl {
     pub status: String,
     pub trigger: String,
     pub stop_reason: Option<String>,
-    pub robots_txt: Option<String>,
+    /// Whether the site has a robots.txt. The text itself is never sent out.
+    pub robots_txt_found: bool,
     pub sitemap_found: bool,
     pub llms_txt_found: bool,
     pub pages_crawled: i32,
@@ -64,7 +69,7 @@ pub async fn create_crawl(
 
 pub async fn get_crawl(pool: &PgPool, workspace_id: Uuid, id: Uuid) -> Result<Crawl, AppError> {
     sqlx::query_as(
-        "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
+        "SELECT id, site_id, status, trigger, stop_reason, (robots_txt IS NOT NULL) AS robots_txt_found, sitemap_found, llms_txt_found,
                 pages_crawled, pages_failed, error, score, html_pages
          FROM crawls WHERE id = $1 AND workspace_id = $2",
     )
@@ -82,7 +87,7 @@ pub async fn list_crawls(
     site_id: Uuid,
 ) -> Result<Vec<Crawl>, AppError> {
     sqlx::query_as(
-        "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
+        "SELECT id, site_id, status, trigger, stop_reason, (robots_txt IS NOT NULL) AS robots_txt_found, sitemap_found, llms_txt_found,
                 pages_crawled, pages_failed, error, score, html_pages
          FROM crawls WHERE workspace_id = $1 AND site_id = $2 ORDER BY created_at",
     )
@@ -95,7 +100,9 @@ pub async fn list_crawls(
 
 pub async fn mark_running(pool: &PgPool, workspace_id: Uuid, id: Uuid) -> Result<(), AppError> {
     sqlx::query(
-        "UPDATE crawls SET status = 'running', started_at = COALESCE(started_at, now())
+        "UPDATE crawls
+         SET status = 'running', started_at = COALESCE(started_at, now()),
+             finished_at = NULL, error = NULL
          WHERE id = $1 AND workspace_id = $2",
     )
     .bind(id)
@@ -114,13 +121,19 @@ pub async fn note_discovery(
     sitemap_found: bool,
     llms_txt_found: bool,
 ) -> Result<(), AppError> {
+    let robots_txt = robots_txt.map(|text| {
+        strip_nul(text)
+            .chars()
+            .take(ROBOTS_TXT_LIMIT)
+            .collect::<String>()
+    });
     sqlx::query(
         "UPDATE crawls SET robots_txt = $3, sitemap_found = $4, llms_txt_found = $5
          WHERE id = $1 AND workspace_id = $2",
     )
     .bind(id)
     .bind(workspace_id)
-    .bind(robots_txt)
+    .bind(&robots_txt)
     .bind(sitemap_found)
     .bind(llms_txt_found)
     .execute(pool)
@@ -144,6 +157,10 @@ pub async fn finish(
     id: Uuid,
     done: &Finish,
 ) -> Result<(), AppError> {
+    let error = done
+        .error
+        .as_deref()
+        .map(|text| strip_nul(text).into_owned());
     sqlx::query(
         "UPDATE crawls
          SET status = $3, stop_reason = $4, pages_crawled = $5, pages_failed = $6, error = $7, finished_at = now()
@@ -155,7 +172,28 @@ pub async fn finish(
     .bind(&done.stop_reason)
     .bind(done.pages_crawled)
     .bind(done.pages_failed)
-    .bind(&done.error)
+    .bind(&error)
+    .execute(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(())
+}
+
+/// Ends a crawl that did not finish, so it no longer reads as running and the
+/// site can be crawled again. A crawl that already ended is left as it is.
+pub async fn fail_crawl(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    id: Uuid,
+    message: &str,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE crawls SET status = 'failed', error = $3, finished_at = now()
+         WHERE id = $1 AND workspace_id = $2 AND status IN ('queued', 'running')",
+    )
+    .bind(id)
+    .bind(workspace_id)
+    .bind(strip_nul(message).as_ref())
     .execute(pool)
     .await
     .map_err(|err| AppError::Internal(err.into()))?;
@@ -179,12 +217,36 @@ pub struct NewPage {
     pub text: Option<String>,
 }
 
+impl NewPage {
+    /// The page with every NUL character removed, ready to store.
+    fn cleaned(&self) -> NewPage {
+        let text = |value: &Option<String>| value.clone().map(strip_nul_owned);
+        NewPage {
+            url: strip_nul(&self.url).into_owned(),
+            depth: self.depth,
+            in_sitemap: self.in_sitemap,
+            status_code: self.status_code,
+            content_type: text(&self.content_type),
+            fetch_error: text(&self.fetch_error),
+            redirects: strip_nul_json(&self.redirects),
+            response_ms: self.response_ms,
+            bytes: self.bytes,
+            is_https: self.is_https,
+            x_robots_tag: text(&self.x_robots_tag),
+            needed_javascript: self.needed_javascript,
+            facts: self.facts.as_ref().map(strip_nul_json),
+            text: text(&self.text),
+        }
+    }
+}
+
 pub async fn upsert_page(
     pool: &PgPool,
     workspace_id: Uuid,
     crawl_id: Uuid,
     page: &NewPage,
 ) -> Result<(), AppError> {
+    let page = &page.cleaned();
     sqlx::query(
         "INSERT INTO pages (
             id, workspace_id, crawl_id, url, depth, in_sitemap, status_code, content_type,
@@ -282,10 +344,11 @@ pub async fn trim_old_text(
     Ok(())
 }
 
-pub async fn manual_crawls_today(pool: &PgPool, workspace_id: Uuid) -> Result<i64, AppError> {
+/// Crawls the person started today. A site's first crawl counts like any other.
+pub async fn limited_crawls_today(pool: &PgPool, workspace_id: Uuid) -> Result<i64, AppError> {
     sqlx::query_scalar(
         "SELECT COUNT(*) FROM crawls
-         WHERE workspace_id = $1 AND trigger = 'manual'
+         WHERE workspace_id = $1 AND trigger IN ('manual', 'first')
            AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'",
     )
     .bind(workspace_id)
@@ -370,7 +433,7 @@ pub async fn list_crawls_page(
             .await
             .map_err(|err| AppError::Internal(err.into()))?;
     let crawls = sqlx::query_as(
-        "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
+        "SELECT id, site_id, status, trigger, stop_reason, (robots_txt IS NOT NULL) AS robots_txt_found, sitemap_found, llms_txt_found,
                 pages_crawled, pages_failed, error, score, html_pages
          FROM crawls WHERE workspace_id = $1 AND site_id = $2
          ORDER BY created_at DESC LIMIT $3 OFFSET $4",
@@ -441,7 +504,7 @@ async fn latest_where(
     completed_only: bool,
 ) -> Result<Option<Crawl>, AppError> {
     sqlx::query_as(
-        "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
+        "SELECT id, site_id, status, trigger, stop_reason, (robots_txt IS NOT NULL) AS robots_txt_found, sitemap_found, llms_txt_found,
                 pages_crawled, pages_failed, error, score, html_pages
          FROM crawls
          WHERE workspace_id = $1 AND site_id = $2 AND (NOT $3 OR status = 'completed')
@@ -465,7 +528,7 @@ pub async fn note_error(
     sqlx::query("UPDATE crawls SET error = $3 WHERE id = $1 AND workspace_id = $2")
         .bind(id)
         .bind(workspace_id)
-        .bind(message)
+        .bind(strip_nul(message).as_ref())
         .execute(pool)
         .await
         .map_err(|err| AppError::Internal(err.into()))?;

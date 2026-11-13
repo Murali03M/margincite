@@ -421,6 +421,7 @@ fn local_deps(pool: PgPool) -> CrawlDeps {
         settings: CrawlSettings {
             concurrency: 2,
             delay: Duration::ZERO,
+            ..CrawlSettings::default()
         },
     }
 }
@@ -447,4 +448,153 @@ async fn local_site(pool: &PgPool, server: &MockServer) -> (Uuid, Uuid, Uuid) {
         .await
         .unwrap();
     (workspace_id, site_id, crawl_id)
+}
+
+async fn workspace_of(pool: &PgPool, site_id: Uuid) -> Uuid {
+    sqlx::query_scalar("SELECT workspace_id FROM sites WHERE id = $1")
+        .bind(site_id)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn insert_crawls(pool: &PgPool, site_id: Uuid, trigger: &str, count: usize) {
+    let workspace_id = workspace_of(pool, site_id).await;
+    for _ in 0..count {
+        sqlx::query(
+            "INSERT INTO crawls (id, workspace_id, site_id, status, trigger) VALUES ($1, $2, $3, 'completed', $4)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(workspace_id)
+        .bind(site_id)
+        .bind(trigger)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+}
+
+#[sqlx::test]
+async fn first_crawls_count_toward_the_daily_limit(pool: PgPool) {
+    let app = common::spawn_app(pool.clone()).await;
+    let body = add_site(&app, "example.com").await;
+    let site_id = Uuid::parse_str(body["data"]["id"].as_str().unwrap()).unwrap();
+    sqlx::query("UPDATE crawls SET status = 'completed' WHERE site_id = $1")
+        .bind(site_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    insert_crawls(&pool, site_id, "first", 9).await;
+    let response = auth(
+        app.client
+            .post(format!("http://{}/api/v1/sites/{site_id}/crawls", app.addr)),
+    )
+    .send()
+    .await
+    .unwrap();
+    assert_eq!(response.status(), 429);
+}
+
+#[sqlx::test]
+async fn adding_a_site_is_refused_once_the_daily_limit_is_used(pool: PgPool) {
+    let app = common::spawn_app(pool.clone()).await;
+    let body = add_site(&app, "example.com").await;
+    let site_id = Uuid::parse_str(body["data"]["id"].as_str().unwrap()).unwrap();
+    insert_crawls(&pool, site_id, "first", 9).await;
+    let response = auth(app.client.post(format!("http://{}/api/v1/sites", app.addr)))
+        .json(&serde_json::json!({ "url": "second.example" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), 429);
+    let body: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(
+        body["error"],
+        "You have used today's 10 crawls. Try again tomorrow."
+    );
+}
+
+async fn queued_crawl_jobs(pool: &PgPool, site_id: Uuid) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM jobs WHERE kind = 'crawl' AND status = 'queued' AND payload->>'site_id' = $1",
+    )
+    .bind(site_id.to_string())
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn scheduling_twice_leaves_one_queued_crawl_job(pool: PgPool) {
+    let app = common::spawn_app(pool.clone()).await;
+    let body = add_site(&app, "example.com").await;
+    let site_id = Uuid::parse_str(body["data"]["id"].as_str().unwrap()).unwrap();
+    let workspace_id = workspace_of(&pool, site_id).await;
+    sqlx::query("UPDATE jobs SET status = 'done'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    runner::schedule_next(&pool, workspace_id, site_id)
+        .await
+        .unwrap();
+    runner::schedule_next(&pool, workspace_id, site_id)
+        .await
+        .unwrap();
+    assert_eq!(queued_crawl_jobs(&pool, site_id).await, 1);
+}
+
+#[sqlx::test]
+async fn a_queued_manual_crawl_job_also_blocks_scheduling(pool: PgPool) {
+    let app = common::spawn_app(pool.clone()).await;
+    let body = add_site(&app, "example.com").await;
+    let site_id = Uuid::parse_str(body["data"]["id"].as_str().unwrap()).unwrap();
+    let workspace_id = workspace_of(&pool, site_id).await;
+    // The first crawl's job is queued and names its crawl, not the site.
+    runner::schedule_next(&pool, workspace_id, site_id)
+        .await
+        .unwrap();
+    assert_eq!(queued_crawl_jobs(&pool, site_id).await, 0);
+}
+
+#[sqlx::test]
+async fn a_crawl_response_reports_robots_txt_found_and_never_the_text(pool: PgPool) {
+    let app = common::spawn_app(pool.clone()).await;
+    let body = add_site(&app, "example.com").await;
+    let crawl_id = Uuid::parse_str(body["data"]["first_crawl_id"].as_str().unwrap()).unwrap();
+    let site_id = Uuid::parse_str(body["data"]["id"].as_str().unwrap()).unwrap();
+    let url = format!("http://{}/api/v1/crawls/{crawl_id}", app.addr);
+    let before: serde_json::Value = auth(app.client.get(&url))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(before["data"]["robots_txt_found"], false);
+    assert!(before["data"].get("robots_txt").is_none());
+    sqlx::query("UPDATE crawls SET robots_txt = 'User-agent: *' WHERE id = $1")
+        .bind(crawl_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let after: serde_json::Value = auth(app.client.get(&url))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(after["data"]["robots_txt_found"], true);
+    let list: serde_json::Value = auth(
+        app.client
+            .get(format!("http://{}/api/v1/sites/{site_id}/crawls", app.addr)),
+    )
+    .send()
+    .await
+    .unwrap()
+    .json()
+    .await
+    .unwrap();
+    assert_eq!(list["data"][0]["robots_txt_found"], true);
+    assert!(list["data"][0].get("robots_txt").is_none());
 }

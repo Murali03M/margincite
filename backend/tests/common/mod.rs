@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use margincite::config::Config;
-use margincite::{app, AppState};
+use margincite::{service, AppState};
 use sqlx::PgPool;
 
 pub struct TestApp {
@@ -28,7 +28,7 @@ pub async fn spawn_app(pool: PgPool) -> TestApp {
     let addr = listener.local_addr().expect("local addr");
     let state = AppState::new(pool, config);
     tokio::spawn(async move {
-        axum::serve(listener, app(state))
+        axum::serve(listener, service(state))
             .await
             .expect("test server");
     });

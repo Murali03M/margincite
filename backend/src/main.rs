@@ -5,7 +5,7 @@ use margincite::crawl::client::{CrawlClient, Network};
 use margincite::crawl::render::{ChromeRenderer, NoRenderer, Renderer};
 use margincite::crawl::runner::{CrawlDeps, CrawlJob, CrawlSettings};
 use margincite::jobs::worker::{self, JobHandler};
-use margincite::{app, AppState};
+use margincite::{service, AppState};
 use tokio_util::sync::CancellationToken;
 
 #[tokio::main]
@@ -38,7 +38,7 @@ async fn main() {
     let shutdown = CancellationToken::new();
     let worker = tokio::spawn(run_worker(state.clone(), shutdown.clone()));
     tokio::select! {
-        result = axum::serve(listener, app(state)) => {
+        result = axum::serve(listener, service(state)) => {
             if let Err(err) = result {
                 tracing::error!(error = %err, "server stopped");
             }

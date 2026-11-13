@@ -12,7 +12,16 @@ use uuid::Uuid;
 
 struct Record {
     seen: Mutex<Vec<serde_json::Value>>,
+    dead: Mutex<Vec<String>>,
     fail: bool,
+}
+
+fn record(fail: bool) -> Arc<Record> {
+    Arc::new(Record {
+        seen: Mutex::new(Vec::new()),
+        dead: Mutex::new(Vec::new()),
+        fail,
+    })
 }
 
 #[async_trait]
@@ -21,12 +30,16 @@ impl JobHandler for Record {
         "record"
     }
 
-    async fn run(&self, payload: serde_json::Value) -> anyhow::Result<()> {
-        if self.fail && payload["fail"] == true {
+    async fn run(&self, job: &Job) -> anyhow::Result<()> {
+        if self.fail && job.payload["fail"] == true {
             anyhow::bail!("handler failed");
         }
-        self.seen.lock().unwrap().push(payload);
+        self.seen.lock().unwrap().push(job.payload.clone());
         Ok(())
+    }
+
+    async fn on_dead(&self, _job: &Job, error: &str) {
+        self.dead.lock().unwrap().push(error.to_string());
     }
 }
 
@@ -122,6 +135,82 @@ async fn a_job_is_failed_for_good_after_three_tries(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn failing_says_whether_the_job_is_dead(pool: PgPool) {
+    let id = due(&pool, "crawl").await;
+    let mut outcomes = Vec::new();
+    for _ in 0..3 {
+        sqlx::query("UPDATE jobs SET status = 'queued', run_at = now() WHERE id = $1")
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        queue::claim(&pool, "a").await.unwrap().unwrap();
+        outcomes.push(queue::fail(&pool, id, "boom").await.unwrap());
+    }
+    assert_eq!(outcomes, vec![false, false, true]);
+}
+
+#[sqlx::test]
+async fn the_worker_tells_the_handler_when_a_job_fails_for_good(pool: PgPool) {
+    let handler = record(true);
+    let shutdown = CancellationToken::new();
+    let running = tokio::spawn(worker::run(
+        pool.clone(),
+        vec![handler.clone()],
+        shutdown.clone(),
+    ));
+    let id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO jobs (id, kind, payload, status, run_at, attempts)
+         VALUES ($1, 'record', '{\"fail\": true}', 'queued', now(), 2)",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    wait_for_status(&pool, id, "failed").await;
+    shutdown.cancel();
+    running.await.unwrap();
+    let dead = handler.dead.lock().unwrap();
+    assert_eq!(dead.len(), 1);
+    assert!(dead[0].contains("handler failed"));
+}
+
+#[sqlx::test]
+async fn a_job_that_will_be_retried_is_not_reported_dead(pool: PgPool) {
+    let handler = record(true);
+    let shutdown = CancellationToken::new();
+    let running = tokio::spawn(worker::run(
+        pool.clone(),
+        vec![handler.clone()],
+        shutdown.clone(),
+    ));
+    let id = queue::enqueue(
+        &pool,
+        "record",
+        &json!({"fail": true}),
+        OffsetDateTime::now_utc(),
+    )
+    .await
+    .unwrap();
+    for _ in 0..30 {
+        let attempts: i32 = sqlx::query_scalar("SELECT attempts FROM jobs WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        if attempts == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    shutdown.cancel();
+    running.await.unwrap();
+    assert!(handler.dead.lock().unwrap().is_empty());
+}
+
+#[sqlx::test]
 async fn a_stale_running_job_is_released(pool: PgPool) {
     let id = Uuid::new_v4();
     sqlx::query(
@@ -142,10 +231,7 @@ async fn a_stale_running_job_is_released(pool: PgPool) {
 
 #[sqlx::test]
 async fn the_worker_runs_a_handler_and_marks_it_done(pool: PgPool) {
-    let handler = Arc::new(Record {
-        seen: Mutex::new(Vec::new()),
-        fail: false,
-    });
+    let handler = record(false);
     let shutdown = CancellationToken::new();
     let running = tokio::spawn(worker::run(
         pool.clone(),
@@ -163,10 +249,7 @@ async fn the_worker_runs_a_handler_and_marks_it_done(pool: PgPool) {
 
 #[sqlx::test]
 async fn a_handler_error_is_recorded_without_stopping_the_worker(pool: PgPool) {
-    let handler = Arc::new(Record {
-        seen: Mutex::new(Vec::new()),
-        fail: true,
-    });
+    let handler = record(true);
     let shutdown = CancellationToken::new();
     let running = tokio::spawn(worker::run(pool.clone(), vec![handler], shutdown.clone()));
     let bad = queue::enqueue(

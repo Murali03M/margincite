@@ -31,7 +31,7 @@ export function crawl(over: Partial<Crawl> = {}): Crawl {
 		status: "completed",
 		trigger: "first",
 		stop_reason: "finished",
-		robots_txt: null,
+		robots_txt_found: false,
 		sitemap_found: true,
 		llms_txt_found: false,
 		pages_crawled: 42,
