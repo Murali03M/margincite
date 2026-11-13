@@ -26,7 +26,7 @@ pub async fn spawn_app(pool: PgPool) -> TestApp {
         .await
         .expect("bind test server");
     let addr = listener.local_addr().expect("local addr");
-    let state = AppState { pool, config };
+    let state = AppState::new(pool, config);
     tokio::spawn(async move {
         axum::serve(listener, app(state))
             .await
@@ -34,8 +34,6 @@ pub async fn spawn_app(pool: PgPool) -> TestApp {
     });
     TestApp {
         addr,
-        client: reqwest::Client::builder()
-            .build()
-            .expect("test client"),
+        client: reqwest::Client::builder().build().expect("test client"),
     }
 }

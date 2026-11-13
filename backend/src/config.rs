@@ -27,7 +27,9 @@ impl Config {
         let crawler_contact = required(&vars, "CRAWLER_CONTACT")?;
         let bind_addr = parse_bind(vars("BIND_ADDR"))?;
         let dev_tokens = parse_tokens(vars("DEV_API_TOKENS").as_deref().unwrap_or(""))?;
-        let chrome_path = vars("CHROME_PATH").filter(|p| !p.is_empty()).map(PathBuf::from);
+        let chrome_path = vars("CHROME_PATH")
+            .filter(|p| !p.is_empty())
+            .map(PathBuf::from);
         Ok(Config {
             database_url,
             bind_addr,
@@ -53,9 +55,9 @@ fn parse_bind(raw: Option<String>) -> Result<SocketAddr, ConfigError> {
 fn parse_tokens(raw: &str) -> Result<Vec<(String, String)>, ConfigError> {
     let mut tokens = Vec::new();
     for pair in raw.split(',').map(str::trim).filter(|p| !p.is_empty()) {
-        let (token, email) = pair.split_once('=').ok_or_else(|| {
-            ConfigError(format!("DEV_API_TOKENS pair is malformed: {pair}"))
-        })?;
+        let (token, email) = pair
+            .split_once('=')
+            .ok_or_else(|| ConfigError(format!("DEV_API_TOKENS pair is malformed: {pair}")))?;
         if token.is_empty() || email.is_empty() {
             return Err(ConfigError(format!(
                 "DEV_API_TOKENS pair is malformed: {pair}"

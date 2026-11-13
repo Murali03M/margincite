@@ -23,6 +23,11 @@ async fn main() {
             std::process::exit(1);
         }
     };
+    if let Err(err) = sqlx::migrate!().run(&pool).await {
+        tracing::error!(error = %err, "migrations failed");
+        eprintln!("Could not prepare the database.");
+        std::process::exit(1);
+    }
 
     let addr = config.bind_addr;
     let listener = match tokio::net::TcpListener::bind(addr).await {
@@ -34,10 +39,7 @@ async fn main() {
         }
     };
     tracing::info!(%addr, "listening");
-    let state = AppState {
-        pool,
-        config: Arc::new(config),
-    };
+    let state = AppState::new(pool, Arc::new(config));
     if let Err(err) = axum::serve(listener, app(state)).await {
         tracing::error!(error = %err, "server stopped");
         std::process::exit(1);
