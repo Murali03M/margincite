@@ -11,6 +11,7 @@ pub mod error;
 mod http;
 pub mod jobs;
 pub mod sites;
+pub mod suggestions;
 pub mod workspaces;
 
 use auth::{Authenticator, DevTokenAuthenticator};

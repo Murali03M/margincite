@@ -1,16 +1,36 @@
 //! The inputs and outputs shared by every check.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::crawl::extract::PageFacts;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Category {
     Technical,
     AiReadiness,
     Content,
+}
+
+impl Category {
+    pub const ALL: [Category; 3] = [
+        Category::Technical,
+        Category::AiReadiness,
+        Category::Content,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Category::Technical => "technical",
+            Category::AiReadiness => "ai_readiness",
+            Category::Content => "content",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Category> {
+        Category::ALL.into_iter().find(|c| c.as_str() == text)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

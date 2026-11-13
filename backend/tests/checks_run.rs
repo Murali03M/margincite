@@ -217,3 +217,37 @@ async fn the_context_restores_text_redirects_and_robots(pool: PgPool) {
     let other = repo::load_context(&pool, Uuid::new_v4(), crawl.id).await;
     assert!(other.is_err());
 }
+
+#[sqlx::test]
+async fn a_finished_crawl_has_suggestions_and_a_score(pool: PgPool) {
+    let server = MockServer::start().await;
+    broken_site(&server).await;
+    let (workspace_id, site_id) = begin(&pool, &server).await;
+    let crawl = crawl(&deps(pool.clone()), workspace_id, site_id).await;
+    assert_eq!(crawl.html_pages, 1);
+    assert!(crawl.score.is_some_and(|score| score < 100));
+    let counts = margincite::suggestions::repo::counts(&pool, workspace_id, site_id)
+        .await
+        .unwrap();
+    assert!(counts.open > 0);
+}
+
+#[sqlx::test]
+async fn a_blocked_site_has_suggestions_but_no_score(pool: PgPool) {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/robots.txt"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_raw("User-agent: *\nDisallow: /\n", "text/plain"),
+        )
+        .mount(&server)
+        .await;
+    let (workspace_id, site_id) = begin(&pool, &server).await;
+    let crawl = crawl(&deps(pool.clone()), workspace_id, site_id).await;
+    assert_eq!(crawl.score, None);
+    assert_eq!(crawl.html_pages, 0);
+    let counts = margincite::suggestions::repo::counts(&pool, workspace_id, site_id)
+        .await
+        .unwrap();
+    assert!(counts.open >= 10);
+}

@@ -7,6 +7,7 @@ use uuid::Uuid;
 use super::{run_all, Finding};
 use crate::crawl::repo;
 use crate::error::AppError;
+use crate::suggestions::reconcile;
 
 /// Replaces the crawl's findings with these, in one transaction.
 pub async fn replace_findings(
@@ -48,13 +49,16 @@ pub async fn replace_findings(
     tx.commit().await.map_err(internal)
 }
 
-/// Runs every check on a finished crawl and stores what they found.
+/// Runs every check on a finished crawl, stores what they found and folds the
+/// findings into the site's suggestions.
 pub async fn run_for_crawl(
     pool: &PgPool,
     workspace_id: Uuid,
     crawl_id: Uuid,
 ) -> Result<(), AppError> {
+    let crawl = repo::get_crawl(pool, workspace_id, crawl_id).await?;
     let ctx = repo::load_context(pool, workspace_id, crawl_id).await?;
     let findings = run_all(&ctx);
-    replace_findings(pool, workspace_id, crawl_id, &findings).await
+    replace_findings(pool, workspace_id, crawl_id, &findings).await?;
+    reconcile::apply(pool, workspace_id, crawl.site_id, crawl_id).await
 }
