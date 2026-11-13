@@ -43,7 +43,7 @@ const fn def(
     }
 }
 
-use Category::Technical as T;
+use Category::{AiReadiness as AI, Content as C, Technical as T};
 
 static CHECKS: &[CheckDef] = &[
     def(
@@ -165,5 +165,53 @@ static CHECKS: &[CheckDef] = &[
         "Pages with very large HTML",
         "The page code alone is over 2 MB, which is slow to download and hard for crawlers to read in full.",
         "Cut repeated or unused markup, and split very long pages into several.",
+    ),
+    def(
+        "ai_crawler_blocked", AI, 3, 1,
+        "AI crawlers that robots.txt turns away",
+        "Your robots.txt file tells this AI crawler to stay out, so its product cannot read your pages or quote them.",
+        "If you want to be readable by this crawler, remove or loosen its Disallow rule in robots.txt.",
+    ),
+    def(
+        "needs_javascript", AI, 3, 3,
+        "Pages that are blank until JavaScript runs",
+        "The words on these pages only appear after scripts run, and many search and AI crawlers do not run scripts, so they see an empty page.",
+        "Ask your developer to send the main text in the page itself, using server-side or pre-built pages.",
+    ),
+    def(
+        "structured_data_missing", AI, 1, 2,
+        "Pages with no structured data",
+        "Structured data is a hidden label that states plainly what a page is, such as an article, a product or an organisation.",
+        "Add JSON-LD structured data that fits the page, such as Organization, Article, FAQ or Product.",
+    ),
+    def(
+        "structured_data_invalid", AI, 2, 1,
+        "Pages with broken structured data",
+        "The structured data on these pages has a syntax error, so machines ignore it.",
+        "Fix the JSON-LD so it is valid. A free validator such as the Schema.org validator shows where it breaks.",
+    ),
+    def(
+        "date_missing", AI, 1, 1,
+        "Articles with no visible date",
+        "Readers and AI tools use the published or updated date to judge whether a page is current, and these pages show none.",
+        "Show a published date, and an updated date when you revise the page.",
+    ),
+    def(
+        "author_missing", AI, 1, 1,
+        "Articles with no author",
+        "Naming who wrote a page helps readers and AI tools judge whether to trust it, and these pages name nobody.",
+        "Add the author's name, ideally linked to a short profile page.",
+    ),
+    def(
+        "thin_content", C, 2, 3,
+        "Pages with very little text",
+        "These pages have fewer than 150 words, which is rarely enough to answer a question or stand apart from other pages.",
+        "Expand the page with what a visitor needs to know, or merge it into a stronger page.",
+    ),
+    def(
+        "duplicate_content", C, 2, 2,
+        "Pages with identical text",
+        "When several pages carry the same text, search engines and AI tools pick one and may ignore the rest.",
+        "Rewrite the pages so each is distinct, or merge them and redirect the extra addresses.",
     ),
 ];

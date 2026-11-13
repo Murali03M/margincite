@@ -8,6 +8,7 @@ use crate::sites::scope::SiteScope;
 
 pub struct Robots {
     robot: Option<Robot>,
+    raw: Option<String>,
     deny_all: bool,
 }
 
@@ -22,6 +23,7 @@ impl Robots {
         match Robot::new("MarginciteBot", text.as_bytes()) {
             Ok(robot) => Self {
                 robot: Some(robot),
+                raw: Some(text.to_string()),
                 deny_all: false,
             },
             Err(_) => Self::allow_all(),
@@ -31,6 +33,7 @@ impl Robots {
     pub fn allow_all() -> Self {
         Self {
             robot: None,
+            raw: None,
             deny_all: false,
         }
     }
@@ -38,6 +41,7 @@ impl Robots {
     pub fn deny_all() -> Self {
         Self {
             robot: None,
+            raw: None,
             deny_all: true,
         }
     }
@@ -49,6 +53,20 @@ impl Robots {
         self.robot
             .as_ref()
             .is_none_or(|robot| robot.allowed(url.as_str()))
+    }
+
+    /// Whether robots.txt lets the named crawler fetch `url`, judged by the
+    /// group written for that crawler, or the `*` group when it has none.
+    pub fn allows_agent(&self, agent: &str, url: &Url) -> bool {
+        if self.deny_all {
+            return false;
+        }
+        match &self.raw {
+            None => true,
+            Some(raw) => {
+                Robot::new(agent, raw.as_bytes()).map_or(true, |robot| robot.allowed(url.as_str()))
+            }
+        }
     }
 
     pub fn crawl_delay(&self) -> Option<Duration> {
@@ -137,6 +155,15 @@ mod tests {
             rules.sitemaps(),
             vec![Url::parse("https://example.com/sitemap.xml").unwrap()]
         );
+    }
+
+    #[test]
+    fn allows_agent_uses_that_agents_group() {
+        let rules = Robots::parse("User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /\n");
+        assert!(!rules.allows_agent("GPTBot", &page("/")));
+        assert!(rules.allows_agent("ClaudeBot", &page("/")));
+        assert!(Robots::allow_all().allows_agent("GPTBot", &page("/")));
+        assert!(!Robots::deny_all().allows_agent("GPTBot", &page("/")));
     }
 
     fn scope_for(server: &MockServer) -> SiteScope {

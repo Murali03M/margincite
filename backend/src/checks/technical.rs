@@ -45,7 +45,7 @@ fn broken_urls(ctx: &CrawlContext) -> HashSet<String> {
         .collect()
 }
 
-fn html(ctx: &CrawlContext) -> impl Iterator<Item = (&PageView, &PageFacts)> {
+pub(super) fn html(ctx: &CrawlContext) -> impl Iterator<Item = (&PageView, &PageFacts)> {
     ctx.pages
         .iter()
         .filter_map(|page| page.html_facts().map(|facts| (page, facts)))
@@ -115,9 +115,12 @@ fn titles(ctx: &CrawlContext) -> Vec<Finding> {
             Some(title) => found.extend(length_finding("title_length", page, title, TITLE_RANGE)),
         }
     }
-    found.extend(duplicates(ctx, "title_duplicate", |facts| {
-        present(&facts.title)
-    }));
+    found.extend(duplicates(
+        ctx,
+        "title_duplicate",
+        |facts| present(&facts.title),
+        shared_text,
+    ));
     found
 }
 
@@ -134,17 +137,22 @@ fn descriptions(ctx: &CrawlContext) -> Vec<Finding> {
             )),
         }
     }
-    found.extend(duplicates(ctx, "description_duplicate", |facts| {
-        present(&facts.meta_description)
-    }));
+    found.extend(duplicates(
+        ctx,
+        "description_duplicate",
+        |facts| present(&facts.meta_description),
+        shared_text,
+    ));
     found
 }
 
 /// One finding per page whose value is shared with at least one other page.
-fn duplicates<'a>(
+/// `evidence` is built from the shared value and the addresses of the others.
+pub(super) fn duplicates<'a>(
     ctx: &'a CrawlContext,
     id: &'static str,
     value: impl Fn(&'a PageFacts) -> Option<&'a str>,
+    evidence: impl Fn(&str, &[&str]) -> serde_json::Value,
 ) -> Vec<Finding> {
     let mut groups: HashMap<&str, Vec<&str>> = HashMap::new();
     for (page, facts) in html(ctx) {
@@ -160,10 +168,13 @@ fn duplicates<'a>(
                 .copied()
                 .filter(|url| *url != page.url)
                 .collect();
-            (!others.is_empty())
-                .then(|| Finding::page(id, &page.url, json!({"text": text, "others": others})))
+            (!others.is_empty()).then(|| Finding::page(id, &page.url, evidence(text, &others)))
         })
         .collect()
+}
+
+fn shared_text(text: &str, others: &[&str]) -> serde_json::Value {
+    json!({"text": text, "others": others})
 }
 
 fn headings(ctx: &CrawlContext) -> Vec<Finding> {
