@@ -69,6 +69,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/me", get(me))
         .merge(crate::sites::routes::routes())
         .merge(crate::crawl::routes::routes())
+        .merge(crate::suggestions::routes::routes())
         .fallback(unknown)
         .layer(middleware::from_fn_with_state(
             state.clone(),

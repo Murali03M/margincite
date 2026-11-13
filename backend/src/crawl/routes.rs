@@ -130,7 +130,10 @@ async fn get_page(
 }
 
 fn page_of(query: &PageQuery) -> (i64, i64) {
-    let page = query.page.unwrap_or(1).max(1);
-    let limit = query.limit.unwrap_or(20).clamp(1, 100);
-    (page, limit)
+    paging(query.page, query.limit)
+}
+
+/// Page number from 1 and a limit from 1 to 100 (20 when not given).
+pub(crate) fn paging(page: Option<i64>, limit: Option<i64>) -> (i64, i64) {
+    (page.unwrap_or(1).max(1), limit.unwrap_or(20).clamp(1, 100))
 }

@@ -62,3 +62,22 @@ pub async fn run_for_crawl(
     replace_findings(pool, workspace_id, crawl_id, &findings).await?;
     reconcile::apply(pool, workspace_id, crawl.site_id, crawl_id).await
 }
+
+/// What the checks found against one page of a crawl.
+pub async fn findings_for_page(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    crawl_id: Uuid,
+    url: &str,
+) -> Result<Vec<(String, Value)>, AppError> {
+    sqlx::query_as(
+        "SELECT check_id, evidence FROM findings
+         WHERE workspace_id = $1 AND crawl_id = $2 AND target_kind = 'page' AND target = $3",
+    )
+    .bind(workspace_id)
+    .bind(crawl_id)
+    .bind(url)
+    .fetch_all(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))
+}

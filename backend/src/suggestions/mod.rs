@@ -3,6 +3,7 @@
 pub mod rank;
 pub mod reconcile;
 pub mod repo;
+pub mod routes;
 
 use serde::{Deserialize, Serialize};
 
