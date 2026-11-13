@@ -1,0 +1,289 @@
+use serde_json::Value;
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use crate::error::AppError;
+
+#[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]
+pub struct Crawl {
+    pub id: Uuid,
+    pub site_id: Uuid,
+    pub status: String,
+    pub trigger: String,
+    pub stop_reason: Option<String>,
+    pub robots_txt: Option<String>,
+    pub sitemap_found: bool,
+    pub llms_txt_found: bool,
+    pub pages_crawled: i32,
+    pub pages_failed: i32,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]
+pub struct Page {
+    pub id: Uuid,
+    pub crawl_id: Uuid,
+    pub url: String,
+    pub depth: i32,
+    pub in_sitemap: bool,
+    pub status_code: Option<i32>,
+    pub content_type: Option<String>,
+    pub fetch_error: Option<String>,
+    pub response_ms: Option<i32>,
+    pub bytes: Option<i32>,
+    pub is_https: bool,
+    pub x_robots_tag: Option<String>,
+    pub needed_javascript: bool,
+    pub facts: Option<Value>,
+    pub text: Option<String>,
+}
+
+pub async fn create_crawl(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+    trigger: &str,
+) -> Result<Uuid, AppError> {
+    let id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO crawls (id, workspace_id, site_id, status, trigger) VALUES ($1, $2, $3, 'queued', $4)",
+    )
+    .bind(id)
+    .bind(workspace_id)
+    .bind(site_id)
+    .bind(trigger)
+    .execute(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(id)
+}
+
+pub async fn get_crawl(pool: &PgPool, workspace_id: Uuid, id: Uuid) -> Result<Crawl, AppError> {
+    sqlx::query_as(
+        "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
+                pages_crawled, pages_failed, error
+         FROM crawls WHERE id = $1 AND workspace_id = $2",
+    )
+    .bind(id)
+    .bind(workspace_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?
+    .ok_or(AppError::NotFound)
+}
+
+pub async fn list_crawls(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+) -> Result<Vec<Crawl>, AppError> {
+    sqlx::query_as(
+        "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
+                pages_crawled, pages_failed, error
+         FROM crawls WHERE workspace_id = $1 AND site_id = $2 ORDER BY created_at",
+    )
+    .bind(workspace_id)
+    .bind(site_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))
+}
+
+pub async fn mark_running(pool: &PgPool, workspace_id: Uuid, id: Uuid) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE crawls SET status = 'running', started_at = COALESCE(started_at, now())
+         WHERE id = $1 AND workspace_id = $2",
+    )
+    .bind(id)
+    .bind(workspace_id)
+    .execute(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(())
+}
+
+pub async fn note_discovery(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    id: Uuid,
+    robots_txt: Option<&str>,
+    sitemap_found: bool,
+    llms_txt_found: bool,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE crawls SET robots_txt = $3, sitemap_found = $4, llms_txt_found = $5
+         WHERE id = $1 AND workspace_id = $2",
+    )
+    .bind(id)
+    .bind(workspace_id)
+    .bind(robots_txt)
+    .bind(sitemap_found)
+    .bind(llms_txt_found)
+    .execute(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(())
+}
+
+pub struct Finish {
+    pub status: String,
+    pub stop_reason: String,
+    pub pages_crawled: i32,
+    pub pages_failed: i32,
+    pub error: Option<String>,
+}
+
+pub async fn finish(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    id: Uuid,
+    done: &Finish,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE crawls
+         SET status = $3, stop_reason = $4, pages_crawled = $5, pages_failed = $6, error = $7, finished_at = now()
+         WHERE id = $1 AND workspace_id = $2",
+    )
+    .bind(id)
+    .bind(workspace_id)
+    .bind(&done.status)
+    .bind(&done.stop_reason)
+    .bind(done.pages_crawled)
+    .bind(done.pages_failed)
+    .bind(&done.error)
+    .execute(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(())
+}
+
+pub struct NewPage {
+    pub url: String,
+    pub depth: i32,
+    pub in_sitemap: bool,
+    pub status_code: Option<i32>,
+    pub content_type: Option<String>,
+    pub fetch_error: Option<String>,
+    pub redirects: Value,
+    pub response_ms: Option<i32>,
+    pub bytes: Option<i32>,
+    pub is_https: bool,
+    pub x_robots_tag: Option<String>,
+    pub needed_javascript: bool,
+    pub facts: Option<Value>,
+    pub text: Option<String>,
+}
+
+pub async fn upsert_page(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    crawl_id: Uuid,
+    page: &NewPage,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "INSERT INTO pages (
+            id, workspace_id, crawl_id, url, depth, in_sitemap, status_code, content_type,
+            fetch_error, redirects, response_ms, bytes, is_https, x_robots_tag,
+            needed_javascript, facts, text
+         ) VALUES (
+            $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
+         )
+         ON CONFLICT (crawl_id, url) DO NOTHING",
+    )
+    .bind(Uuid::new_v4())
+    .bind(workspace_id)
+    .bind(crawl_id)
+    .bind(&page.url)
+    .bind(page.depth)
+    .bind(page.in_sitemap)
+    .bind(page.status_code)
+    .bind(&page.content_type)
+    .bind(&page.fetch_error)
+    .bind(&page.redirects)
+    .bind(page.response_ms)
+    .bind(page.bytes)
+    .bind(page.is_https)
+    .bind(&page.x_robots_tag)
+    .bind(page.needed_javascript)
+    .bind(&page.facts)
+    .bind(&page.text)
+    .execute(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(())
+}
+
+pub async fn crawled_urls(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    crawl_id: Uuid,
+) -> Result<Vec<String>, AppError> {
+    sqlx::query_scalar("SELECT url FROM pages WHERE workspace_id = $1 AND crawl_id = $2")
+        .bind(workspace_id)
+        .bind(crawl_id)
+        .fetch_all(pool)
+        .await
+        .map_err(|err| AppError::Internal(err.into()))
+}
+
+pub async fn list_pages(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    crawl_id: Uuid,
+) -> Result<Vec<Page>, AppError> {
+    sqlx::query_as(
+        "SELECT id, crawl_id, url, depth, in_sitemap, status_code, content_type, fetch_error,
+                response_ms, bytes, is_https, x_robots_tag, needed_javascript, facts, text
+         FROM pages WHERE workspace_id = $1 AND crawl_id = $2 ORDER BY created_at",
+    )
+    .bind(workspace_id)
+    .bind(crawl_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))
+}
+
+pub async fn get_page(pool: &PgPool, workspace_id: Uuid, id: Uuid) -> Result<Page, AppError> {
+    sqlx::query_as(
+        "SELECT id, crawl_id, url, depth, in_sitemap, status_code, content_type, fetch_error,
+                response_ms, bytes, is_https, x_robots_tag, needed_javascript, facts, text
+         FROM pages WHERE workspace_id = $1 AND id = $2",
+    )
+    .bind(workspace_id)
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?
+    .ok_or(AppError::NotFound)
+}
+
+pub async fn stored_links(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    crawl_id: Uuid,
+) -> Result<Vec<(String, i32, bool)>, AppError> {
+    let rows: Vec<(String, i32, bool, Option<Value>)> = sqlx::query_as(
+        "SELECT url, depth, in_sitemap, facts FROM pages WHERE workspace_id = $1 AND crawl_id = $2",
+    )
+    .bind(workspace_id)
+    .bind(crawl_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    let mut links = Vec::new();
+    for (url, depth, in_sitemap, facts) in rows {
+        links.push((url, depth, in_sitemap));
+        if let Some(list) = facts
+            .as_ref()
+            .and_then(|facts| facts.get("links"))
+            .and_then(|v| v.as_array())
+        {
+            for link in list {
+                if let Some(href) = link.get("url").and_then(|v| v.as_str()) {
+                    links.push((href.to_string(), depth + 1, false));
+                }
+            }
+        }
+    }
+    Ok(links)
+}

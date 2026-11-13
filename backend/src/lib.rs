@@ -8,6 +8,7 @@ pub mod crawl;
 pub mod envelope;
 pub mod error;
 mod http;
+pub mod jobs;
 pub mod sites;
 pub mod workspaces;
 

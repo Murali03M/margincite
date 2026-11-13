@@ -53,6 +53,18 @@ pub enum FetchError {
     Network(String),
 }
 
+impl std::fmt::Display for FetchError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            FetchError::Blocked => write!(f, "blocked"),
+            FetchError::Timeout => write!(f, "timed out"),
+            FetchError::TooLarge => write!(f, "too large"),
+            FetchError::TooManyRedirects => write!(f, "too many redirects"),
+            FetchError::Network(message) => write!(f, "{message}"),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct CrawlClient {
     http: reqwest::Client,
