@@ -5,6 +5,8 @@ use reqwest::header::{HeaderMap, LOCATION};
 use url::Url;
 
 use super::guard;
+use super::resolver::AddressRefused;
+pub use super::resolver::GuardedResolver;
 
 const HTML: &[&str] = &["text/html", "application/xhtml+xml"];
 
@@ -80,10 +82,7 @@ impl CrawlClient {
 
     pub fn with_limits(contact: &str, network: Network, limits: Limits) -> Self {
         let user_agent = format!("MarginciteBot/0.1 (+{contact})");
-        let http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(limits.timeout)
-            .user_agent(user_agent.clone())
+        let http = builder(network, limits, &user_agent)
             .build()
             .expect("crawler client");
         Self {
@@ -100,10 +99,7 @@ impl CrawlClient {
 
     /// Sends one host to a fixed address. Tests use it so a local site can have a public-looking name.
     pub fn pin_host(mut self, host: &str, addr: std::net::SocketAddr) -> Self {
-        self.http = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(self.limits.timeout)
-            .user_agent(self.user_agent.clone())
+        self.http = builder(self.network, self.limits, &self.user_agent)
             .resolve(host, addr)
             .build()
             .expect("crawler client");
@@ -124,7 +120,7 @@ impl CrawlClient {
         let mut current = url.clone();
         let mut redirects = Vec::new();
         loop {
-            if let Err(error) = self.permit(&current).await {
+            if let Err(error) = self.permit(&current) {
                 return finish(current, redirects, started, error);
             }
             let response = match self.http.get(current.clone()).send().await {
@@ -153,7 +149,7 @@ impl CrawlClient {
         }
     }
 
-    async fn permit(&self, url: &Url) -> Result<(), FetchError> {
+    fn permit(&self, url: &Url) -> Result<(), FetchError> {
         if url.scheme() != "http" && url.scheme() != "https" {
             return Err(FetchError::Blocked);
         }
@@ -166,30 +162,7 @@ impl CrawlClient {
             }
             return guard::check_ip(ip).map_err(|_| FetchError::Blocked);
         }
-        if self.network == Network::Public {
-            self.lookup_public(url).await?;
-        }
         Ok(())
-    }
-
-    async fn lookup_public(&self, url: &Url) -> Result<(), FetchError> {
-        let host = url.host_str().ok_or(FetchError::Blocked)?;
-        let port = url.port_or_known_default().unwrap_or(80);
-        let addrs = tokio::net::lookup_host((host.to_string(), port))
-            .await
-            .map_err(|_| FetchError::Network("the address could not be looked up".into()))?;
-        let mut saw_one = false;
-        for addr in addrs {
-            saw_one = true;
-            guard::check_ip(addr.ip()).map_err(|_| FetchError::Blocked)?;
-        }
-        if saw_one {
-            Ok(())
-        } else {
-            Err(FetchError::Network(
-                "the address could not be looked up".into(),
-            ))
-        }
     }
 
     async fn read_body(
@@ -246,6 +219,17 @@ impl CrawlClient {
     }
 }
 
+/// Every request resolves names through the guarded resolver. Proxies are off
+/// so no other party resolves a name for the crawler.
+fn builder(network: Network, limits: Limits, user_agent: &str) -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(limits.timeout)
+        .user_agent(user_agent)
+        .no_proxy()
+        .dns_resolver(GuardedResolver::new(network))
+}
+
 fn literal_ip(url: &Url) -> Option<std::net::IpAddr> {
     match url.host()? {
         url::Host::Ipv4(ip) => Some(ip.into()),
@@ -290,11 +274,24 @@ async fn read_limited(
 }
 
 fn classify(err: reqwest::Error) -> FetchError {
-    if err.is_timeout() {
+    if refused_by_resolver(&err) {
+        FetchError::Blocked
+    } else if err.is_timeout() {
         FetchError::Timeout
     } else {
         FetchError::Network("the page could not be fetched".into())
     }
+}
+
+fn refused_by_resolver(err: &reqwest::Error) -> bool {
+    let mut source = std::error::Error::source(err);
+    while let Some(inner) = source {
+        if inner.is::<AddressRefused>() {
+            return true;
+        }
+        source = inner.source();
+    }
+    false
 }
 
 fn finish(final_url: Url, redirects: Vec<Url>, started: Instant, error: FetchError) -> Fetched {

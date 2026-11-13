@@ -8,6 +8,9 @@ pub struct Config {
     pub dev_tokens: Vec<(String, String)>,
     pub crawler_contact: String,
     pub chrome_path: Option<PathBuf>,
+    /// `RENDER_SITES_I_TRUST=yes`. Rendering lets the crawled pages make this
+    /// machine fetch internal addresses, so it is a separate, explicit opt-in.
+    pub render_sites_i_trust: bool,
 }
 
 #[derive(Debug)]
@@ -30,13 +33,23 @@ impl Config {
         let chrome_path = vars("CHROME_PATH")
             .filter(|p| !p.is_empty())
             .map(PathBuf::from);
+        let render_sites_i_trust = vars("RENDER_SITES_I_TRUST").is_some_and(|v| v.trim() == "yes");
         Ok(Config {
             database_url,
             bind_addr,
             dev_tokens,
             crawler_contact,
             chrome_path,
+            render_sites_i_trust,
         })
+    }
+
+    /// The browser to render with: only when a browser is set and the operator
+    /// has said the crawled sites are trusted.
+    pub fn rendering_browser(&self) -> Option<&std::path::Path> {
+        self.chrome_path
+            .as_deref()
+            .filter(|_| self.render_sites_i_trust)
     }
 }
 
@@ -79,6 +92,7 @@ mod tests {
             "DEV_API_TOKENS" => Some("tok=ada@example.com".into()),
             "CRAWLER_CONTACT" => Some("https://example.com/margincite-bot".into()),
             "CHROME_PATH" => Some("/Applications/Google Chrome.app".into()),
+            "RENDER_SITES_I_TRUST" => Some("yes".into()),
             _ => None,
         }
     }
@@ -97,6 +111,37 @@ mod tests {
             config.chrome_path.unwrap().to_string_lossy(),
             "/Applications/Google Chrome.app"
         );
+        assert!(config.render_sites_i_trust);
+    }
+
+    fn with_render(trust: Option<&'static str>, chrome: Option<&'static str>) -> Config {
+        Config::from_env(|key| match key {
+            "DATABASE_URL" => Some("postgres://localhost/margincite_dev".into()),
+            "CRAWLER_CONTACT" => Some("https://example.com/margincite-bot".into()),
+            "CHROME_PATH" => chrome.map(str::to_string),
+            "RENDER_SITES_I_TRUST" => trust.map(str::to_string),
+            _ => None,
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn rendering_needs_both_a_browser_and_the_trust_setting() {
+        let on = with_render(Some("yes"), Some("/bin/chrome"));
+        assert!(on.rendering_browser().is_some());
+        let no_trust = with_render(None, Some("/bin/chrome"));
+        assert!(no_trust.chrome_path.is_some());
+        assert!(no_trust.rendering_browser().is_none());
+        let no_browser = with_render(Some("yes"), None);
+        assert!(no_browser.rendering_browser().is_none());
+    }
+
+    #[test]
+    fn only_yes_turns_trust_on() {
+        for value in ["no", "true", "1", "", "YES please"] {
+            let config = with_render(Some(value), Some("/bin/chrome"));
+            assert!(!config.render_sites_i_trust, "{value}");
+        }
     }
 
     #[test]

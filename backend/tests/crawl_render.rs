@@ -80,3 +80,25 @@ async fn refuses_a_page_request_to_an_internal_address() {
         .await;
     assert_eq!(result.unwrap_err(), "blocked");
 }
+
+#[tokio::test]
+async fn refuses_a_page_that_sends_the_browser_to_another_host() {
+    let Some(path) = chrome_path() else {
+        println!(
+            "skipped refuses_a_page_that_sends_the_browser_to_another_host: CHROME_PATH is not set"
+        );
+        return;
+    };
+    let internal = serve("<body>internal document</body>").await;
+    let port = Url::parse(&internal).unwrap().port().unwrap();
+    let shell: &'static str = Box::leak(
+        format!(r#"<body><script>location.replace("http://localhost:{port}/")</script></body>"#)
+            .into_boxed_str(),
+    );
+    let url = serve(shell).await;
+    let renderer = ChromeRenderer::launch(path.as_ref(), Network::AllowPrivate)
+        .await
+        .unwrap();
+    let result = renderer.render(&Url::parse(&url).unwrap()).await;
+    assert_eq!(result.unwrap_err(), "the page moved to another site");
+}

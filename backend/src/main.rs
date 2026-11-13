@@ -61,8 +61,16 @@ async fn connect(database_url: &str) -> sqlx::PgPool {
 }
 
 async fn renderer_for(state: &AppState) -> Arc<dyn Renderer> {
-    let Some(path) = state.config.chrome_path.as_deref() else {
-        tracing::info!("page rendering is off");
+    let Some(path) = state.config.rendering_browser() else {
+        if state.config.chrome_path.is_some() {
+            tracing::warn!(
+                "CHROME_PATH is set but page rendering is off: set RENDER_SITES_I_TRUST=yes to turn it on. \
+                 Rendering lets the pages being crawled make this machine fetch internal addresses, \
+                 so use it only on your own machine for sites you own."
+            );
+        } else {
+            tracing::info!("page rendering is off");
+        }
         return Arc::new(NoRenderer);
     };
     match ChromeRenderer::launch(path, Network::Public).await {

@@ -179,3 +179,49 @@ async fn public_mode_refuses_a_redirect_to_an_internal_address() {
     assert!(matches!(fetched.error, Some(FetchError::Blocked)));
     server.verify().await;
 }
+
+async fn resolve(host: &str, network: Network) -> Result<Vec<std::net::SocketAddr>, String> {
+    use reqwest::dns::{Name, Resolve};
+    let resolver = margincite::crawl::client::GuardedResolver::new(network);
+    let name: Name = host.parse().unwrap();
+    resolver
+        .resolve(name)
+        .await
+        .map(|addrs| addrs.collect())
+        .map_err(|err| err.to_string())
+}
+
+#[tokio::test]
+async fn the_resolver_refuses_a_name_that_resolves_to_loopback() {
+    assert!(resolve("localhost", Network::Public).await.is_err());
+}
+
+#[tokio::test]
+async fn the_resolver_refuses_a_name_that_resolves_to_a_private_address() {
+    for host in ["10.0.0.1", "169.254.169.254", "192.168.1.1"] {
+        assert!(resolve(host, Network::Public).await.is_err(), "{host}");
+    }
+}
+
+#[tokio::test]
+async fn the_resolver_allows_private_addresses_in_allow_private_mode() {
+    let addrs = resolve("localhost", Network::AllowPrivate).await.unwrap();
+    assert!(addrs.iter().all(|addr| addr.ip().is_loopback()));
+    assert!(!addrs.is_empty());
+}
+
+#[tokio::test]
+async fn public_mode_refuses_a_name_that_resolves_to_localhost() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&server)
+        .await;
+    let port = server.address().port();
+    let fetched = CrawlClient::new(CONTACT, Network::Public)
+        .fetch(&Url::parse(&format!("http://localhost:{port}/")).unwrap())
+        .await;
+    assert!(matches!(fetched.error, Some(FetchError::Blocked)));
+    server.verify().await;
+}
