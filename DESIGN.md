@@ -148,7 +148,7 @@ The sheet is white. A small set of flat spot inks is printed on it, and each ink
 
 The look refuses the usual SaaS landing page of gradient hero, product screenshot and three feature cards. It has to be memorable without being playful, because the product asks to be trusted with evidence.
 
-The same look is planned for the Electron desktop app. That work is not built. Dense tables in the app will need a plain readable face for data. The display capitals are for headings and control numbers only. See the note under Typography.
+A desktop app was once planned and has been dropped; Margincite is used from inside Claude. If a data-heavy screen is ever built in this look, the note below applies. Dense tables in the app will need a plain readable face for data. The display capitals are for headings and control numbers only. See the note under Typography.
 
 **Key Characteristics:**
 - White sheet, flat spot inks, no gradients and no shadows.
@@ -232,7 +232,7 @@ On the map, place names and tags are set in Barlow Semi Condensed 600. Control n
 
 **The Capitals Rule.** League Gothic is always capitals at weight 400. It is never faked bold, never set in lower case, and never used for running text.
 
-**The Data Face Note (planned, not built).** When this look moves to the desktop app, dense tables need a plain readable face for data. Do not set table data in League Gothic. Barlow Semi Condensed with tabular figures is the only reading face the build has. Whether it serves dense tables at small sizes, or a plainer face is added for data, has not been decided.
+**The Data Face Note (planned, not built).** If this look is ever used for a data-heavy screen, dense tables need a plain readable face for data. Do not set table data in League Gothic. Barlow Semi Condensed with tabular figures is the only reading face the build has. Whether it serves dense tables at small sizes, or a plainer face is added for data, has not been decided.
 
 ## Layout
 
@@ -380,7 +380,7 @@ A list of things that are coming later. Each item starts with the dashed planned
 - **Do** use 4px corners on every box.
 - **Do** set League Gothic in capitals at weight 400 for headings and control numbers only.
 - **Do** keep the skip link, visible focus outlines and reduced-motion handling on every new surface.
-- **Do** use a plain readable face with tabular figures for data when this look moves to the desktop app.
+- **Do** use a plain readable face with tabular figures for data if this look is ever used for a data-heavy screen.
 
 ### Don't:
 - **Don't** use gradients, drop shadows, glows, blurs or translucent fills.

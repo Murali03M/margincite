@@ -29,7 +29,7 @@ export const content = {
 			"12 pages rank 5 to 20 on Google",
 		],
 		badge: "Example report",
-		status: "Early access. Desktop app for Mac.",
+		status: "Early access. Works inside Claude.",
 		mapLabel: "Illustrated map of an example site. A purple course links its first three fixes in order.",
 		mapNote: "An illustration, not a screenshot.",
 		places: ["/guides", "/blog", "/app", "/docs"],

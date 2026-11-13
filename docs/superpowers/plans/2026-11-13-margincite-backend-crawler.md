@@ -17,11 +17,12 @@ Phase 1 is now six plans. The backend was one plan and is split in two, so each 
 | Plan | Piece | Status |
 |---|---|---|
 | 1 | Landing page | built, on `feat/landing-page` |
-| 2 | Backend foundation and crawler | this document |
+| 2 | Backend foundation and crawler | built, on `feat/backend-crawler` |
 | 3 | Checks and suggestions | not written |
 | 4 | Sign-in and the Claude connector | not written |
-| 5 | Electron app and dashboard | not written |
-| 6 | Google Search Console | not written |
+| 5 | Google Search Console | not written |
+
+The Electron app was dropped by the owner on 2026-11-13. The Claude connector is the only way in.
 
 Not in this plan: checks, findings, suggestions, real sign-in, the connector, Search Console. Sign-in is stood in for by fixed development tokens behind an interface that plan 4 replaces.
 

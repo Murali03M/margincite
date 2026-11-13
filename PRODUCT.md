@@ -20,13 +20,13 @@ Success for the first release: the owner runs it on their own site, agrees the s
 
 ## Positioning
 
-One ranked list that covers both Google and AI answers, with evidence on every item, and usable from inside Claude as a connector. Existing tools either track AI visibility or auto-write posts. Few do both, and working inside Claude is uncommon.
+One ranked list that covers both Google and AI answers, with evidence on every item, used from inside Claude as a connector. Existing tools either track AI visibility or auto-write posts. Few do both, and working inside Claude is uncommon.
 
 Margincite measures and reports. It does not promise rankings or citations.
 
 ## Operating Context
 
-- A desktop app (Electron) and a Claude connector, both backed by one hosted Rust service. The early-access build is for macOS only; other systems come when the app is published.
+- A Claude connector backed by one hosted Rust service. There is no desktop or web app: people use Margincite from inside Claude. The owner decided this on 2026-11-13, dropping the desktop app that was planned earlier.
 - Google Search Console supplies real queries, clicks and impressions.
 - Sites are re-crawled weekly and each fix is confirmed on the next crawl.
 - The public landing page is separate from the app and collects early-access requests.
@@ -71,7 +71,7 @@ Constraints:
 2. Rank by what matters: the busiest pages and biggest wins come first.
 3. A person approves every change to their site.
 4. Measure, do not promise.
-5. Meet people where they already work, including inside Claude.
+5. Meet people where they already work: inside Claude.
 
 ## Accessibility & Inclusion
 

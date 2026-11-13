@@ -35,7 +35,7 @@ it("renders the hero headline and both buttons", () => {
 	expect(screen.getByRole("heading", { level: 1 }).textContent?.replace(/\s+/g, " ").trim()).toBe("Notes in the margin for your website");
 	expect(screen.getByRole("link", { name: /Request early access/ })).toHaveAttribute("href", "#early-access");
 	expect(screen.getByRole("link", { name: "See how it works" })).toHaveAttribute("href", "#how");
-	expect(screen.getByText("Early access. Desktop app for Mac.")).toBeInTheDocument();
+	expect(screen.getByText("Early access. Works inside Claude.")).toBeInTheDocument();
 });
 
 it("names the map and its three fixes for people who cannot see it", () => {

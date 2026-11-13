@@ -45,7 +45,6 @@ export function buildJsonLd(siteUrl: string): object[] {
 			name: content.brand,
 			description: content.seo.description,
 			applicationCategory: "BusinessApplication",
-			operatingSystem: "macOS",
 			url,
 		},
 	];

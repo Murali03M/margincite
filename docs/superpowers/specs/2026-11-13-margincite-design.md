@@ -3,6 +3,18 @@
 Date: 2026-11-13
 Status: approved by the owner on 2026-11-13
 
+## Amendment, 2026-11-13: no desktop app
+
+After the crawler backend was built, the owner decided the desktop app is not needed. The Claude connector is the only way into Margincite. Everything in this document about the Electron app, its dashboard screens and its packaging is withdrawn. What that changes:
+
+- **People use Margincite from inside Claude.** They add the connector, sign in in the browser when Claude asks, and then add sites, start crawls and read suggestions in a conversation.
+- **There is no dashboard to build.** Sections 6.7 and the Electron parts of 6.1, 6.10 and 6.11 no longer apply.
+- **Connecting Google Search Console still needs one small web page**, because Google's consent screen has to return somewhere. That page belongs to the Search Console plan. It is a single page served by the backend, not an app.
+- **The accepted trade-off:** someone who does not use Claude cannot use Margincite. This was approach A in section 5.
+- **The backend still must be reachable from the internet** for Claude to connect to it, through a tunnel while testing and a host later.
+
+Phase 1 is now five plans: landing page (built), backend foundation and crawler (built), checks and suggestions, sign-in and the Claude connector, Google Search Console.
+
 Lines marked **(my call)** were decided by Claude, not by the owner. Everything else was said or approved by the owner in conversation.
 
 ## 1. Intent and why
