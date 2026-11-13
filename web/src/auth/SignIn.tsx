@@ -1,0 +1,65 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { api, ApiError, errorMessage } from "../api/client";
+import type { Me } from "../api/types";
+import { Button } from "../ui/Button";
+import { Field } from "../ui/Field";
+import { Logo } from "../ui/Logo";
+import { setToken } from "./session";
+
+const NOT_RECOGNISED = "That token was not recognised.";
+
+/** The development sign-in: one field, checked against GET /api/v1/me. */
+export function SignIn() {
+	const navigate = useNavigate();
+	const [value, setValue] = useState("");
+	const [error, setError] = useState<string | null>(null);
+	const [checking, setChecking] = useState(false);
+
+	async function submit(event: FormEvent) {
+		event.preventDefault();
+		const token = value.trim();
+		if (!token) {
+			setError("Paste your access token first.");
+			return;
+		}
+		setChecking(true);
+		setError(null);
+		try {
+			await api<Me>("/me", { token });
+			setToken(token);
+			navigate("/");
+		} catch (caught) {
+			setError(caught instanceof ApiError && caught.status === 401 ? NOT_RECOGNISED : errorMessage(caught));
+		} finally {
+			setChecking(false);
+		}
+	}
+
+	return (
+		<main className="wrap grid max-w-[38rem] gap-6 py-10">
+			<Logo />
+			<h1>Sign in</h1>
+			<p>
+				This is the development sign-in. Paste the access token from <code>backend/.env</code>. It is kept in
+				this browser tab only, and it is gone when you close the tab.
+			</p>
+			<form onSubmit={submit} className="grid gap-4" noValidate>
+				<Field
+					label="Access token"
+					type="password"
+					autoComplete="off"
+					value={value}
+					onChange={(event) => setValue(event.target.value)}
+					error={error}
+				/>
+				<div>
+					<Button type="submit" busy={checking}>
+						{checking ? "Checking…" : "Sign in"}
+					</Button>
+				</div>
+			</form>
+		</main>
+	);
+}

@@ -1,0 +1,238 @@
+@import "tailwindcss";
+@import "@fontsource/league-gothic/latin-400.css";
+@import "@fontsource/barlow-semi-condensed/latin-400.css";
+@import "@fontsource/barlow-semi-condensed/latin-500.css";
+@import "@fontsource/barlow-semi-condensed/latin-600.css";
+
+/* The inks, the type and the base elements are shared with the landing page. */
+@import "../../shared/tokens.css";
+
+/*
+ * This is a tool people work in, so headings are set smaller than on the landing page.
+ * They stay League Gothic capitals; the sizes follow DESIGN.md's title and headline steps.
+ */
+@layer base {
+	h1 {
+		font-size: clamp(2.6rem, 5vw, 3.75rem);
+		line-height: 0.94;
+	}
+	h2 {
+		font-size: clamp(1.75rem, 2.4vw, 2.125rem);
+		line-height: 1;
+		letter-spacing: 0.02em;
+		color: var(--color-ink);
+	}
+	h3 {
+		font-size: 1.375rem;
+		line-height: 1;
+		letter-spacing: 0.03em;
+		color: var(--color-ink);
+	}
+	table {
+		font-variant-numeric: tabular-nums;
+	}
+}
+
+@layer components {
+	/* One left edge, the same gutter as the landing page. */
+	.wrap {
+		width: min(100% - 2 * var(--gutter), 92rem);
+		margin-inline: auto;
+	}
+
+	.label {
+		font-family: var(--font-body);
+		font-size: 0.9375rem;
+		font-weight: 600;
+		letter-spacing: 0.09em;
+		line-height: 1.25;
+		text-transform: uppercase;
+	}
+
+	/* Buttons. The only active state is a strict inversion of ink and ground. */
+	.btn {
+		display: inline-flex;
+		min-height: 3.25rem;
+		align-items: center;
+		justify-content: center;
+		gap: 0.6rem;
+		border: 2px solid var(--color-course);
+		border-radius: 4px;
+		padding: 0.55rem 1.35rem;
+		background: var(--btn-ground, var(--color-course));
+		color: var(--btn-text, #fff);
+		font-family: var(--font-body);
+		font-size: 1.0625rem;
+		font-weight: 600;
+		letter-spacing: 0.09em;
+		line-height: 1.1;
+		text-decoration: none;
+		text-transform: uppercase;
+		cursor: pointer;
+		transition:
+			background-color 140ms var(--ease-out-expo),
+			color 140ms var(--ease-out-expo);
+	}
+	.btn:hover:not(:disabled):not([aria-disabled="true"]) {
+		background: var(--btn-text, #fff);
+		color: var(--btn-ground, var(--color-course));
+	}
+	.btn-line {
+		--btn-ground: #fff;
+		--btn-text: var(--color-course);
+	}
+	.btn-compact {
+		min-height: 2.75rem;
+		padding-block: 0.3rem;
+	}
+	/* A disabled button is a ruled outline in soft ink. No fade: the system has no translucent fills. */
+	.btn:disabled {
+		--btn-ground: #fff;
+		--btn-text: var(--color-ink-soft);
+		border-color: var(--color-ink-soft);
+		cursor: not-allowed;
+	}
+	.btn:disabled[aria-busy="true"] {
+		cursor: progress;
+	}
+
+	.field {
+		min-height: 3.25rem;
+		width: 100%;
+		border: 2px solid var(--color-ink);
+		border-radius: 4px;
+		padding: 0.55rem 1rem;
+		background: #fff;
+		color: var(--color-ink);
+		font: inherit;
+		font-size: 1.125rem;
+	}
+	.field::placeholder {
+		color: var(--color-ink-soft);
+	}
+	.field[aria-invalid="true"] {
+		border-color: var(--color-course);
+	}
+
+	/* A message that must be seen: open-land yellow ground, ruled, in plain ink. */
+	.notice {
+		border: 2px solid var(--color-ink);
+		border-radius: 4px;
+		padding: 0.6rem 1rem;
+		background: var(--color-open);
+		color: var(--color-ink);
+		font-weight: 600;
+	}
+
+	/* A small tag: one flat ink, ruled, 4px corners. */
+	.tag {
+		display: inline-block;
+		border: 2px solid var(--tag-ink, var(--color-ink));
+		border-radius: 4px;
+		padding: 0.05rem 0.5rem;
+		background: var(--tag-ground, #fff);
+		color: var(--tag-text, var(--color-ink));
+		font-size: 0.9375rem;
+		font-weight: 600;
+		letter-spacing: 0.09em;
+		line-height: 1.25;
+		text-transform: uppercase;
+		white-space: nowrap;
+	}
+	.tag-course {
+		--tag-ink: var(--color-course);
+		--tag-ground: var(--color-course);
+		--tag-text: #fff;
+	}
+	.tag-open {
+		--tag-ground: var(--color-open);
+	}
+	.tag-ink {
+		--tag-ground: var(--color-ink);
+		--tag-text: #fff;
+	}
+
+	.nav-link {
+		text-decoration: none;
+	}
+	.nav-link:hover {
+		color: var(--color-course);
+		text-decoration: underline;
+	}
+	.nav-link[aria-current="page"] {
+		color: var(--color-course);
+	}
+
+	/* Site tabs: a ruled strip; the current tab is purple ground with white lettering. */
+	.tab {
+		display: inline-flex;
+		min-height: 2.75rem;
+		align-items: center;
+		border: 2px solid var(--color-course);
+		border-radius: 4px;
+		padding: 0.3rem 1rem;
+		background: #fff;
+		color: var(--color-course);
+		text-decoration: none;
+	}
+	.tab:hover {
+		background: var(--color-course);
+		color: #fff;
+	}
+	.tab[aria-current="page"] {
+		background: var(--color-course);
+		color: #fff;
+	}
+
+	.skip-link {
+		position: absolute;
+		left: 1rem;
+		top: -4rem;
+		z-index: 10;
+		background: var(--color-open);
+		color: var(--color-ink);
+		padding: 0.6rem 1rem;
+		border: 2px solid var(--color-ink);
+		border-radius: 4px;
+		font-weight: 600;
+	}
+	.skip-link:focus {
+		top: 1rem;
+	}
+
+	/* Tables are ruled in map black: a rule under the head and between rows, one closing the table. */
+	.data-table {
+		width: 100%;
+		border-collapse: collapse;
+		text-align: left;
+	}
+	.data-table caption {
+		text-align: left;
+	}
+	.data-table th,
+	.data-table td {
+		padding: 0.85rem 0.75rem 0.85rem 0;
+		vertical-align: baseline;
+	}
+	.data-table thead th {
+		border-bottom: 2px solid var(--color-ink);
+		color: var(--color-course-deep);
+	}
+	.data-table tbody tr {
+		border-bottom: 2px solid var(--color-ink);
+	}
+	.data-table .num {
+		text-align: right;
+		padding-right: 1rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.001ms !important;
+		transition-duration: 0.001ms !important;
+		scroll-behavior: auto !important;
+	}
+}
