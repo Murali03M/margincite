@@ -7,6 +7,7 @@ pub mod config;
 pub mod envelope;
 pub mod error;
 mod http;
+pub mod sites;
 pub mod workspaces;
 
 use auth::{Authenticator, DevTokenAuthenticator};
