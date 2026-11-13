@@ -29,6 +29,16 @@ export const content = {
 		],
 		badge: "Example report",
 		status: "Early access. Desktop app for Mac.",
+		mapLabel: "Illustrated map of an example site. A purple course links its first three fixes in order.",
+		mapNote: "An illustration, not a screenshot.",
+		places: ["/guides", "/blog", "/app", "/docs"],
+		key: [
+			{ symbol: "contour", label: "Depth from home" },
+			{ symbol: "open", label: "Search traffic" },
+			{ symbol: "thicket", label: "Needs JavaScript" },
+			{ symbol: "marsh", label: "Slow pages" },
+			{ symbol: "course", label: "Fix order" },
+		],
 	},
 	features: {
 		heading: "What it does today",

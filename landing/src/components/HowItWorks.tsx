@@ -1,58 +1,42 @@
-import { Card, SquigglyLine } from "./primitives";
+import { ControlSymbol, FinishSymbol, StartSymbol } from "./symbols";
 import { content } from "../content";
-import { useReveal } from "../lib/reveal";
-import { radius } from "../lib/tokens";
 
 const how = content.how;
 
+// A course in three marks: the start triangle, a control, and the finish.
+const MARKS = [StartSymbol, ControlSymbol, FinishSymbol] as const;
+
 export function HowItWorks() {
-	const { ref, shown } = useReveal<HTMLDivElement>();
 	return (
-		<section id="how" className="relative px-6 py-20">
-			<div ref={ref} className="mx-auto max-w-5xl">
-				<div className="mb-16 text-center">
-					<h2 className="text-4xl text-ink md:text-5xl">{how.heading}</h2>
-				</div>
+		<section
+			id="how"
+			className="contours border-y-2 border-course py-24 md:py-32"
+			style={{
+				["--contour-image" as string]: "url(/map/contours-brown.svg)",
+				["--contour-strength" as string]: 0.16,
+			}}
+		>
+			<div className="wrap">
+				<h2 className="text-course">{how.heading}</h2>
 
-				<div className="relative">
-					<SquigglyLine className="absolute left-[20%] top-9 hidden h-9 w-[26%] md:block" />
-					<SquigglyLine className="absolute right-[20%] top-9 hidden h-9 w-[26%] md:block" />
-
-					<ol className="relative grid list-none gap-12 p-0 md:grid-cols-3 md:gap-8">
-						{how.steps.map((step, i) => (
-							<li
-								key={step.title}
-								className="relative flex flex-col items-center text-center transition-all duration-500"
-								style={{
-									opacity: shown ? 1 : 0,
-									transform: shown ? "translateY(0)" : "translateY(24px)",
-									transitionDelay: `${i * 140}ms`,
-								}}
-							>
-								<span
-									aria-hidden
-									className="relative z-10 grid h-20 w-20 place-items-center border-[3px] border-ink bg-card font-[var(--font-marker)] text-4xl font-bold shadow-[var(--shadow-hard)]"
-									style={{
-										borderRadius: radius.blob,
-										transform: i % 2 === 0 ? "rotate(-4deg)" : "rotate(4deg)",
-									}}
-								>
-									{i + 1}
-								</span>
-
-								<Card
-									tilt={i % 2 === 0 ? "rotate-1" : "-rotate-1"}
-									hoverJiggle
-									className="mt-8 w-full p-7"
-									radiusValue={radius.wobblyLg}
-								>
-									<h3 className="text-2xl text-ink">{step.title}</h3>
-									<p className="mt-3 text-lg text-ink/75">{step.body}</p>
-								</Card>
+				<ol className="m-0 mt-14 grid list-none gap-y-12 p-0 md:grid-cols-3 md:gap-x-10">
+					{how.steps.map((step, i) => {
+						const Mark = MARKS[i % MARKS.length];
+						return (
+							<li key={step.title} className="relative">
+								{i < how.steps.length - 1 && (
+									<span
+										aria-hidden
+										className="absolute left-[5.25rem] right-[-2rem] top-[2.1rem] hidden h-[5px] rounded-full bg-course md:block"
+									/>
+								)}
+								<Mark className="h-[4.5rem] w-[4.5rem] text-course" />
+								<h3 className="mt-6">{step.title}</h3>
+								<p className="mt-2.5 max-w-[24rem] text-ink-soft">{step.body}</p>
 							</li>
-						))}
-					</ol>
-				</div>
+						);
+					})}
+				</ol>
 			</div>
 		</section>
 	);

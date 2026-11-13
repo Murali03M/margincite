@@ -5,7 +5,7 @@ import { Footer } from "../../src/components/Footer";
 import { Hero } from "../../src/components/Hero";
 import { Logo } from "../../src/components/Logo";
 import { Nav } from "../../src/components/Nav";
-import { SuggestionSketch } from "../../src/components/SuggestionSketch";
+import { CourseMap } from "../../src/components/CourseMap";
 import { content } from "../../src/content";
 
 it("shows the Margincite name in the logo", () => {
@@ -38,9 +38,29 @@ it("renders the hero headline and both buttons", () => {
 	expect(screen.getByText("Early access. Desktop app for Mac.")).toBeInTheDocument();
 });
 
-it("draws the suggestions sketch with an accessible name", () => {
-	render(<SuggestionSketch />);
-	expect(screen.getByRole("img", { name: "Sketch of a Margincite suggestions list" })).toBeInTheDocument();
+it("draws the course map with an accessible name", () => {
+	render(<CourseMap viewBox="0 0 1600 900" />);
+	expect(screen.getByRole("img", { name: content.hero.mapLabel })).toBeInTheDocument();
+});
+
+it("marks the three example fixes as numbered controls on the map", () => {
+	const { container } = render(<CourseMap viewBox="0 0 1600 900" tags />);
+	const text = container.textContent ?? "";
+	for (const note of content.hero.sketchNotes) expect(text).toContain(note);
+	expect(container.querySelectorAll("[data-control]")).toHaveLength(3);
+});
+
+it("explains the map with a key in the first screen", () => {
+	render(<Hero />);
+	for (const entry of content.hero.key) expect(screen.getByText(entry.label)).toBeInTheDocument();
+	expect(screen.getByText("Example report")).toBeInTheDocument();
+	expect(screen.getByText("An illustration, not a screenshot.")).toBeInTheDocument();
+});
+
+it("lists the example fixes as text outside the map image", () => {
+	render(<Hero />);
+	const list = screen.getByRole("list", { name: "example.com: 17 notes" });
+	expect(list.querySelectorAll("li")).toHaveLength(3);
 });
 
 it("renders the footer without the removed sections", () => {

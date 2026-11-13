@@ -6,3 +6,6 @@ test-results
 playwright-report
 .env*
 .superpowers
+.impeccable/review
+.impeccable/ref
+.impeccable/mocks

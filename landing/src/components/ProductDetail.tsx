@@ -1,87 +1,65 @@
-import { Clock } from "lucide-react";
-import { Card, StickyTag, Tape } from "./primitives";
+import { ControlSymbol, PlannedSymbol } from "./symbols";
 import { content } from "../content";
-import { useReveal } from "../lib/reveal";
-import { radius } from "../lib/tokens";
 
 const product = content.product;
 
+/**
+ * One suggestion, set like the control description sheet a runner carries:
+ * a ruled grid that says exactly what is at this control.
+ */
 export function ProductDetail() {
-	const { ref, shown } = useReveal<HTMLDivElement>();
 	return (
-		<section id="product" className="px-6 py-20">
-			<div
-				ref={ref}
-				className="mx-auto grid max-w-5xl items-center gap-12 md:grid-cols-2"
-			>
-				<div
-					className="transition-all duration-500"
-					style={{
-						opacity: shown ? 1 : 0,
-						transform: shown ? "translateX(0)" : "translateX(-24px)",
-					}}
-				>
-					<h2 className="text-4xl text-ink md:text-5xl">{product.heading}</h2>
-					<p className="mt-6 text-lg text-ink/80 md:text-xl">{product.intro}</p>
-					<p
-						className="mt-6 border-l-4 border-accent pl-4 text-lg text-ink md:text-xl"
-					>
+		<section
+			id="product"
+			className="contours bg-open py-24 md:py-32"
+			style={{
+				["--contour-image" as string]: "url(/map/contours-brown.svg)",
+				["--contour-strength" as string]: 0.3,
+			}}
+		>
+			<div className="wrap grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+				<div>
+					<h2>{product.heading}</h2>
+					<p className="lead mt-6 max-w-[30rem]">{product.intro}</p>
+					<p className="mt-8 max-w-[30rem] text-[1.5rem] font-semibold leading-[1.25] text-course-deep">
 						{product.honesty}
 					</p>
 
-					<h3 className="mt-10 inline-flex items-center gap-2 text-2xl text-ink">
-						<Clock size={22} strokeWidth={2.75} aria-hidden />
-						{product.coming.heading}
-					</h3>
-					<ul
-						aria-label={product.coming.heading}
-						className="mt-3 list-disc space-y-2 pl-6 text-lg text-ink/75"
-					>
+					<h3 className="mt-14">{product.coming.heading}</h3>
+					<ul aria-label={product.coming.heading} className="m-0 mt-4 list-none space-y-3 p-0">
 						{product.coming.items.map((item) => (
-							<li key={item}>{item}</li>
+							<li key={item} className="flex items-start gap-3">
+								<PlannedSymbol className="mt-0.5 h-7 w-7 shrink-0 text-course-deep" />
+								{item}
+							</li>
 						))}
 					</ul>
 				</div>
 
-				<div
-					className="relative transition-all duration-500"
-					style={{
-						opacity: shown ? 1 : 0,
-						transform: shown ? "translateX(0)" : "translateX(24px)",
-						transitionDelay: "120ms",
-					}}
-				>
-					<StickyTag
-						color="pen"
-						tilt="-rotate-6"
-						className="absolute -left-3 -top-5 z-10 font-[var(--font-marker)]"
-					>
-						{product.tag}
-					</StickyTag>
-
-					<Card
-						postit
-						hoverJiggle={false}
-						tilt="rotate-1"
-						className="p-8"
-						radiusValue={radius.wobblyLg}
-					>
-						<Tape />
-						<h3 className="text-2xl text-ink md:text-[1.7rem]">
-							{product.note.title}
-						</h3>
-						<dl className="mt-5 space-y-4">
-							{product.note.parts.map((part) => (
-								<div key={part.label}>
-									<dt className="font-[var(--font-marker)] text-lg text-pen">
-										{part.label}
-									</dt>
-									<dd className="m-0 text-lg text-ink md:text-xl">{part.body}</dd>
-								</div>
-							))}
-						</dl>
-					</Card>
-				</div>
+				<article className="rounded-[4px] border-[3px] border-ink bg-sheet shadow-[0_22px_44px_-18px_rgb(74_15_122/0.55)]">
+					<header className="flex items-center gap-4 p-5 sm:p-6">
+						<ControlSymbol label="1" className="h-14 w-14 shrink-0 text-course" />
+						<div className="flex flex-1 flex-col items-start gap-2.5 sm:flex-row sm:items-start sm:gap-4">
+							<h3 className="flex-1">{product.note.title}</h3>
+							<span className="label shrink-0 rounded-[3px] bg-course px-2 py-0.5 text-white">
+								{product.tag}
+							</span>
+						</div>
+					</header>
+					<dl className="m-0">
+						{product.note.parts.map((part) => (
+							<div
+								key={part.label}
+								className="grid border-t-2 border-ink sm:grid-cols-[10.5rem_minmax(0,1fr)]"
+							>
+								<dt className="label px-5 pt-5 text-course-deep sm:border-r-2 sm:border-ink sm:px-6 sm:py-5">
+									{part.label}
+								</dt>
+								<dd className="m-0 px-5 pb-5 pt-1.5 sm:px-6 sm:py-5">{part.body}</dd>
+							</div>
+						))}
+					</dl>
+				</article>
 			</div>
 		</section>
 	);

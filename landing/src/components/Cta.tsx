@@ -1,9 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
-import { PartyPopper, Send } from "lucide-react";
-import { Button, Input, ScribbleArrow } from "./primitives";
+import { FinishSymbol } from "./symbols";
 import { content, type ErrorReason } from "../content";
 import { submitEarlyAccess } from "../lib/earlyAccess";
-import { radius } from "../lib/tokens";
 
 type Status =
 	| { kind: "idle" }
@@ -40,107 +38,83 @@ export function Cta({
 	const sending = status.kind === "sending";
 
 	return (
-		<section id="early-access" className="px-6 py-20">
-			<div
-				className="relative mx-auto max-w-3xl overflow-hidden border-[3px] border-ink bg-postit px-7 py-14 text-center shadow-[var(--shadow-hard-lg)] md:px-12"
-				style={{ borderRadius: radius.wobblyLg }}
-			>
-				<span
-					className="anim-bob absolute -left-3 top-8 hidden h-12 w-12 border-2 border-ink bg-accent md:block"
-					style={{
-						borderRadius: radius.blob,
-						["--bob-rot" as string]: "12deg",
-					}}
-					aria-hidden
-				/>
-				<span
-					className="absolute -right-2 bottom-10 hidden h-10 w-10 -rotate-12 border-2 border-ink bg-pen md:block"
-					style={{ borderRadius: radius.blob2 }}
-					aria-hidden
-				/>
+		<section
+			id="early-access"
+			className="on-course contours bg-course py-24 text-white md:py-32"
+			style={{
+				["--contour-image" as string]: "url(/map/contours-white.svg)",
+				["--contour-strength" as string]: 0.2,
+			}}
+		>
+			<div className="wrap grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
+				<div className="flex items-start gap-6">
+					<FinishSymbol className="hidden h-28 w-28 shrink-0 sm:block" />
+					<h2>{cta.heading}</h2>
+				</div>
 
-				<h2 className="text-4xl text-ink md:text-5xl">{cta.heading}</h2>
-				<p className="mx-auto mt-5 max-w-xl text-lg text-ink/75 md:text-xl">
-					{cta.body}
-				</p>
+				<div>
+					<p className="lead">{cta.body}</p>
 
-				{status.kind === "sent" ? (
-					<div
-						className="mx-auto mt-9 flex max-w-md items-center justify-center gap-3 border-2 border-ink bg-card px-5 py-4 text-lg text-ink shadow-[var(--shadow-hard-sm)]"
-						style={{ borderRadius: radius.wobblyMd }}
-						role="status"
-					>
-						<PartyPopper
-							size={22}
-							strokeWidth={2.75}
-							className="text-accent"
-							aria-hidden
-						/>
-						{cta.success}
-					</div>
-				) : (
-					<form
-						action={endpoint}
-						method="post"
-						onSubmit={onSubmit}
-						className="mx-auto mt-9 max-w-md"
-						noValidate
-					>
-						<div className="flex flex-col gap-3 sm:flex-row">
-							<label htmlFor="cta-email" className="sr-only">
-								{cta.emailLabel}
-							</label>
-							<Input
-								id="cta-email"
-								name="email"
-								type="email"
-								required
-								autoComplete="email"
-								placeholder={cta.placeholder}
-								value={email}
-								onChange={(e) => setEmail(e.target.value)}
-								aria-invalid={status.kind === "error"}
-								aria-describedby={
-									status.kind === "error" ? "cta-error" : undefined
-								}
-								className="flex-1"
-							/>
-							<Button type="submit" disabled={sending} className="shrink-0">
-								{sending ? cta.sending : cta.button}
-								<Send size={20} strokeWidth={2.75} aria-hidden />
-							</Button>
-						</div>
+					{status.kind === "sent" ? (
+						<p
+							role="status"
+							className="mt-7 flex items-center gap-3 rounded-[4px] bg-sheet px-5 py-4 font-semibold text-course-deep"
+						>
+							<FinishSymbol className="h-8 w-8 shrink-0" />
+							{cta.success}
+						</p>
+					) : (
+						<form action={endpoint} method="post" onSubmit={onSubmit} className="mt-7" noValidate>
+							<div className="flex flex-col gap-3 sm:flex-row">
+								<label htmlFor="cta-email" className="sr-only">
+									{cta.emailLabel}
+								</label>
+								<input
+									id="cta-email"
+									name="email"
+									type="email"
+									required
+									autoComplete="email"
+									placeholder={cta.placeholder}
+									value={email}
+									onChange={(e) => setEmail(e.target.value)}
+									aria-invalid={status.kind === "error"}
+									aria-describedby={status.kind === "error" ? "cta-error" : undefined}
+									className="field flex-1"
+								/>
+								<button type="submit" disabled={sending} className="btn btn-on-course shrink-0">
+									{sending ? cta.sending : cta.button}
+								</button>
+							</div>
 
-						{/* Honeypot: people never see or reach this field, bots fill it in. */}
-						<div aria-hidden="true" className="sr-only">
-							<label htmlFor="cta-company">Company</label>
-							<input
-								id="cta-company"
-								name="company"
-								type="text"
-								tabIndex={-1}
-								autoComplete="off"
-								value={honeypot}
-								onChange={(e) => setHoneypot(e.target.value)}
-							/>
-						</div>
+							{/* Honeypot: people never see or reach this field, bots fill it in. */}
+							<div aria-hidden="true" className="sr-only">
+								<label htmlFor="cta-company">Company</label>
+								<input
+									id="cta-company"
+									name="company"
+									type="text"
+									tabIndex={-1}
+									autoComplete="off"
+									value={honeypot}
+									onChange={(e) => setHoneypot(e.target.value)}
+								/>
+							</div>
 
-						{status.kind === "error" && (
-							<p
-								id="cta-error"
-								role="alert"
-								className="mt-4 border-2 border-ink bg-card px-4 py-2 text-lg text-ink"
-								style={{ borderRadius: radius.wobblyMd }}
-							>
-								{cta.errors[status.reason]}
-							</p>
-						)}
-					</form>
-				)}
+							{status.kind === "error" && (
+								<p
+									id="cta-error"
+									role="alert"
+									className="mt-4 rounded-[4px] bg-open px-4 py-2.5 font-semibold text-ink"
+								>
+									{cta.errors[status.reason]}
+								</p>
+							)}
+						</form>
+					)}
 
-				<p className="mt-5 text-base text-ink/70">{cta.footnote}</p>
-
-				<ScribbleArrow className="absolute bottom-20 right-6 hidden h-16 w-24 rotate-[200deg] md:block" />
+					<p className="mt-5 text-[1rem] text-course-pale">{cta.footnote}</p>
+				</div>
 			</div>
 		</section>
 	);

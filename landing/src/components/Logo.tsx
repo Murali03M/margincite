@@ -1,43 +1,16 @@
 import { content } from "../content";
 
+/** A map sheet with a ruled margin, and one control circled in that margin. */
 export function Logo({ className }: { className?: string }) {
 	return (
-		<span className={"inline-flex items-center gap-2 " + (className ?? "")}>
-			<svg viewBox="0 0 38 38" className="h-9 w-9 shrink-0" aria-hidden>
-				<rect
-					x="2"
-					y="2"
-					width="34"
-					height="34"
-					rx="9"
-					fill="var(--color-postit)"
-					stroke="var(--color-ink)"
-					strokeWidth="2.5"
-				/>
-				<line
-					x1="13"
-					y1="5"
-					x2="13"
-					y2="33"
-					stroke="var(--color-accent)"
-					strokeWidth="2.5"
-					strokeLinecap="round"
-				/>
-				<g stroke="var(--color-ink)" strokeWidth="2.5" strokeLinecap="round">
-					<line x1="18" y1="13" x2="30" y2="13" />
-					<line x1="18" y1="20" x2="28" y2="20" />
-					<line x1="18" y1="27" x2="30" y2="27" />
-				</g>
-				<path
-					d="M5 20 l3 3 l4 -6"
-					fill="none"
-					stroke="var(--color-pen)"
-					strokeWidth="2.2"
-					strokeLinecap="round"
-					strokeLinejoin="round"
-				/>
+		<span className={"inline-flex items-center gap-2.5 text-course " + (className ?? "")}>
+			<svg viewBox="0 0 40 40" className="h-9 w-9 shrink-0" aria-hidden>
+				<rect x="2.5" y="2.5" width="35" height="35" rx="3" fill="#fff" stroke="currentColor" strokeWidth="3" />
+				<path d="M15 3v34" stroke="currentColor" strokeWidth="2" />
+				<circle cx="9" cy="14" r="3.6" fill="currentColor" />
+				<path d="M20 12h12M20 20h9M20 28h12" stroke="var(--color-contour)" strokeWidth="2.2" strokeLinecap="round" />
 			</svg>
-			<span className="font-[var(--font-marker)] text-2xl font-bold leading-none text-ink">
+			<span className="font-[family-name:var(--font-display)] text-[2rem] uppercase leading-none tracking-[0.03em]">
 				{content.brand}
 			</span>
 		</span>
