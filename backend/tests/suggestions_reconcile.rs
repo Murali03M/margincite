@@ -67,11 +67,38 @@ fn on_page(check: &'static str, target: &str) -> Finding {
 
 /// One finished crawl that crawled `pages` and found `findings`, then reconciled.
 async fn crawl(pool: &PgPool, s: &Site, pages: &[&str], findings: &[Finding]) -> repo::Crawl {
+    let rows: Vec<NewPage> = pages.iter().map(|url| page(url)).collect();
+    crawl_rows(pool, s, &rows, findings).await
+}
+
+/// A page the crawl tried and could not read: no status, a fetch error.
+fn timed_out(url: &str) -> NewPage {
+    NewPage {
+        status_code: None,
+        fetch_error: Some("timed out".into()),
+        facts: None,
+        ..page(url)
+    }
+}
+
+fn with_status(url: &str, status: i32) -> NewPage {
+    NewPage {
+        status_code: Some(status),
+        ..page(url)
+    }
+}
+
+async fn crawl_rows(
+    pool: &PgPool,
+    s: &Site,
+    pages: &[NewPage],
+    findings: &[Finding],
+) -> repo::Crawl {
     let crawl_id = repo::create_crawl(pool, s.workspace_id, s.site_id, "manual")
         .await
         .unwrap();
-    for url in pages {
-        repo::upsert_page(pool, s.workspace_id, crawl_id, &page(url))
+    for row in pages {
+        repo::upsert_page(pool, s.workspace_id, crawl_id, row)
             .await
             .unwrap();
     }
@@ -403,4 +430,75 @@ async fn score_is_none_when_there_are_no_working_pages(pool: PgPool) {
     let sitemap = Finding::site("sitemap_missing", "https://example.com/", json!({}));
     let empty = crawl(&pool, &s, &[], &[sitemap]).await;
     assert_eq!((empty.score, empty.html_pages), (None, 0));
+}
+
+#[sqlx::test]
+async fn an_item_for_a_page_that_timed_out_keeps_its_status(pool: PgPool) {
+    let s = site(&pool).await;
+    crawl(&pool, &s, &[A], &[on_page("title_missing", A)]).await;
+    crawl_rows(&pool, &s, &[timed_out(A)], &[]).await;
+    assert_eq!(
+        status_of(&pool, &s, "title_missing", A).await.as_deref(),
+        Some("open")
+    );
+}
+
+#[sqlx::test]
+async fn an_item_for_a_page_returning_500_keeps_its_status(pool: PgPool) {
+    let s = site(&pool).await;
+    crawl(&pool, &s, &[A], &[on_page("title_missing", A)]).await;
+    crawl_rows(&pool, &s, &[with_status(A, 500)], &[]).await;
+    assert_eq!(
+        status_of(&pool, &s, "title_missing", A).await.as_deref(),
+        Some("open")
+    );
+}
+
+#[sqlx::test]
+async fn an_item_for_a_page_returning_404_keeps_its_status(pool: PgPool) {
+    let s = site(&pool).await;
+    crawl(&pool, &s, &[A], &[on_page("title_missing", A)]).await;
+    crawl_rows(&pool, &s, &[with_status(A, 404)], &[]).await;
+    assert_eq!(
+        status_of(&pool, &s, "title_missing", A).await.as_deref(),
+        Some("open")
+    );
+}
+
+#[sqlx::test]
+async fn a_broken_page_that_now_loads_becomes_done(pool: PgPool) {
+    let s = site(&pool).await;
+    crawl_rows(
+        &pool,
+        &s,
+        &[with_status(A, 500)],
+        &[on_page("broken_page", A)],
+    )
+    .await;
+    assert_eq!(
+        status_of(&pool, &s, "broken_page", A).await.as_deref(),
+        Some("open")
+    );
+    crawl(&pool, &s, &[A], &[]).await;
+    assert_eq!(
+        status_of(&pool, &s, "broken_page", A).await.as_deref(),
+        Some("done")
+    );
+}
+
+#[sqlx::test]
+async fn a_broken_page_that_timed_out_this_time_stays_open(pool: PgPool) {
+    let s = site(&pool).await;
+    crawl_rows(
+        &pool,
+        &s,
+        &[with_status(A, 500)],
+        &[on_page("broken_page", A)],
+    )
+    .await;
+    crawl_rows(&pool, &s, &[timed_out(A)], &[]).await;
+    assert_eq!(
+        status_of(&pool, &s, "broken_page", A).await.as_deref(),
+        Some("open")
+    );
 }

@@ -91,7 +91,11 @@ async fn upsert_items(
 }
 
 /// An open item the crawl did not find again is fixed, but only when the crawl
-/// really looked at it: a page it fetched, or the site itself.
+/// really looked at it: the site itself, or a page it read, meaning a page
+/// with no fetch error and a status below 400. A page that timed out or
+/// returned an error proves nothing, so its items keep their status. A
+/// `broken_page` item follows the same rule: it is done once the page reads
+/// successfully, and is found again, so stays open, while it does not.
 async fn resolve_missing(
     tx: &mut Transaction<'_, Postgres>,
     workspace_id: Uuid,
@@ -108,7 +112,9 @@ async fn resolve_missing(
                SELECT 1 FROM findings f
                WHERE f.crawl_id = $3 AND f.check_id = s.check_id AND f.target = i.target)
            AND (i.target_kind = 'site' OR EXISTS (
-               SELECT 1 FROM pages p WHERE p.crawl_id = $3 AND p.workspace_id = $1 AND p.url = i.target))",
+               SELECT 1 FROM pages p
+               WHERE p.crawl_id = $3 AND p.workspace_id = $1 AND p.url = i.target
+                 AND p.fetch_error IS NULL AND p.status_code < 400))",
     )
     .bind(workspace_id)
     .bind(site_id)
