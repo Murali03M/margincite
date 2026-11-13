@@ -16,6 +16,8 @@ pub enum AppError {
     Conflict(String),
     #[error("Too many requests.")]
     RateLimited,
+    #[error("{0}")]
+    DailyLimit(String),
     #[error(transparent)]
     Internal(#[from] anyhow::Error),
 }
@@ -27,7 +29,7 @@ impl AppError {
             AppError::Invalid(_) => StatusCode::UNPROCESSABLE_ENTITY,
             AppError::Unauthorized => StatusCode::UNAUTHORIZED,
             AppError::Conflict(_) => StatusCode::CONFLICT,
-            AppError::RateLimited => StatusCode::TOO_MANY_REQUESTS,
+            AppError::RateLimited | AppError::DailyLimit(_) => StatusCode::TOO_MANY_REQUESTS,
             AppError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }

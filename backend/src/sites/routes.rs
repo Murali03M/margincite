@@ -36,10 +36,26 @@ async fn create_site(
     State(state): State<AppState>,
     principal: Principal,
     Json(body): Json<CreateSite>,
-) -> Result<(StatusCode, Json<Envelope<repo::Site>>), AppError> {
+) -> Result<(StatusCode, Json<Envelope<CreatedSite>>), AppError> {
     let scope = SiteScope::parse(&body.url).map_err(|err| AppError::Invalid(err.to_string()))?;
     let site = repo::create(&state.pool, principal.workspace_id, &scope, body.name).await?;
-    Ok((StatusCode::CREATED, Json(Envelope::ok(site))))
+    let first_crawl_id =
+        crate::crawl::routes::start_for_site(&state, principal.workspace_id, site.id, "first")
+            .await?;
+    Ok((
+        StatusCode::CREATED,
+        Json(Envelope::ok(CreatedSite {
+            site,
+            first_crawl_id,
+        })),
+    ))
+}
+
+#[derive(serde::Serialize)]
+struct CreatedSite {
+    #[serde(flatten)]
+    site: repo::Site,
+    first_crawl_id: Uuid,
 }
 
 async fn get_site(

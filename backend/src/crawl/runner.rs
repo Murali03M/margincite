@@ -90,8 +90,16 @@ impl Frontier {
 }
 
 pub async fn run_crawl(deps: &CrawlDeps, workspace_id: Uuid, crawl_id: Uuid) -> anyhow::Result<()> {
-    let crawl = repo::get_crawl(&deps.pool, workspace_id, crawl_id).await?;
-    let site = crate::sites::repo::get(&deps.pool, workspace_id, crawl.site_id).await?;
+    let crawl = match repo::get_crawl(&deps.pool, workspace_id, crawl_id).await {
+        Ok(crawl) => crawl,
+        Err(AppError::NotFound) => return Ok(()),
+        Err(err) => return Err(err.into()),
+    };
+    let site = match crate::sites::repo::get(&deps.pool, workspace_id, crawl.site_id).await {
+        Ok(site) => site,
+        Err(AppError::NotFound) => return Ok(()),
+        Err(err) => return Err(err.into()),
+    };
     repo::mark_running(&deps.pool, workspace_id, crawl_id).await?;
     let scope = scope_from_site(&site)?;
     let outcome = robots::load_robots(&deps.client, &scope).await;
@@ -370,6 +378,15 @@ async fn llms_exists(client: &CrawlClient, scope: &SiteScope) -> bool {
     matches!(fetched.status, Some(code) if (200..300).contains(&code))
 }
 
+fn parse_id(payload: &Value, key: &str) -> anyhow::Result<Uuid> {
+    payload
+        .get(key)
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+        .parse()
+        .map_err(|err| anyhow::anyhow!("{key}: {err}"))
+}
+
 fn polite_delay(settings: CrawlSettings, rules: &Robots) -> Duration {
     let asked = rules.crawl_delay().unwrap_or(Duration::ZERO);
     settings.delay.max(asked).min(Duration::from_secs(5))
@@ -382,6 +399,36 @@ async fn finish_now(
     done: &Finish,
 ) -> anyhow::Result<()> {
     repo::finish(&deps.pool, workspace_id, crawl_id, done).await?;
+    if let Ok(crawl) = repo::get_crawl(&deps.pool, workspace_id, crawl_id).await {
+        schedule_next(&deps.pool, workspace_id, crawl.site_id).await?;
+        repo::trim_old_text(&deps.pool, workspace_id, crawl.site_id).await?;
+    }
+    Ok(())
+}
+
+pub async fn schedule_next(
+    pool: &sqlx::PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+) -> anyhow::Result<()> {
+    if crate::sites::repo::get(pool, workspace_id, site_id)
+        .await
+        .is_err()
+    {
+        return Ok(());
+    }
+    let run_at = time::OffsetDateTime::now_utc() + time::Duration::days(7);
+    crate::jobs::queue::enqueue(
+        pool,
+        "crawl",
+        &serde_json::json!({
+            "workspace_id": workspace_id,
+            "site_id": site_id,
+            "trigger": "scheduled"
+        }),
+        run_at,
+    )
+    .await?;
     Ok(())
 }
 
@@ -396,8 +443,19 @@ impl JobHandler for CrawlJob {
     }
 
     async fn run(&self, payload: Value) -> anyhow::Result<()> {
-        let workspace_id = payload["workspace_id"].as_str().unwrap_or("").parse()?;
-        let crawl_id = payload["crawl_id"].as_str().unwrap_or("").parse()?;
+        let workspace_id = parse_id(&payload, "workspace_id")?;
+        if let Some(crawl_id) = payload.get("crawl_id").and_then(|value| value.as_str()) {
+            return run_crawl(&self.deps, workspace_id, crawl_id.parse()?).await;
+        }
+        let site_id = parse_id(&payload, "site_id")?;
+        if crate::sites::repo::get(&self.deps.pool, workspace_id, site_id)
+            .await
+            .is_err()
+        {
+            return Ok(());
+        }
+        let trigger = payload["trigger"].as_str().unwrap_or("scheduled");
+        let crawl_id = repo::create_crawl(&self.deps.pool, workspace_id, site_id, trigger).await?;
         run_crawl(&self.deps, workspace_id, crawl_id).await
     }
 }

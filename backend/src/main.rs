@@ -1,12 +1,16 @@
 use std::sync::Arc;
 
 use margincite::config::Config;
+use margincite::crawl::client::{CrawlClient, Network};
+use margincite::crawl::render::{ChromeRenderer, NoRenderer, Renderer};
+use margincite::crawl::runner::{CrawlDeps, CrawlJob, CrawlSettings};
+use margincite::jobs::worker::{self, JobHandler};
 use margincite::{app, AppState};
+use tokio_util::sync::CancellationToken;
 
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt().init();
-
     let config = match Config::from_env(|key| std::env::var(key).ok()) {
         Ok(config) => config,
         Err(err) => {
@@ -14,21 +18,12 @@ async fn main() {
             std::process::exit(1);
         }
     };
-
-    let pool = match sqlx::PgPool::connect(&config.database_url).await {
-        Ok(pool) => pool,
-        Err(err) => {
-            tracing::error!(error = %err, "database connection failed");
-            eprintln!("Could not connect to the database.");
-            std::process::exit(1);
-        }
-    };
+    let pool = connect(&config.database_url).await;
     if let Err(err) = sqlx::migrate!().run(&pool).await {
         tracing::error!(error = %err, "migrations failed");
         eprintln!("Could not prepare the database.");
         std::process::exit(1);
     }
-
     let addr = config.bind_addr;
     let listener = match tokio::net::TcpListener::bind(addr).await {
         Ok(listener) => listener,
@@ -40,8 +35,56 @@ async fn main() {
     };
     tracing::info!(%addr, "listening");
     let state = AppState::new(pool, Arc::new(config));
-    if let Err(err) = axum::serve(listener, app(state)).await {
-        tracing::error!(error = %err, "server stopped");
-        std::process::exit(1);
+    let shutdown = CancellationToken::new();
+    let worker = tokio::spawn(run_worker(state.clone(), shutdown.clone()));
+    tokio::select! {
+        result = axum::serve(listener, app(state)) => {
+            if let Err(err) = result {
+                tracing::error!(error = %err, "server stopped");
+            }
+        }
+        _ = tokio::signal::ctrl_c() => tracing::info!("shutting down"),
     }
+    shutdown.cancel();
+    worker.await.ok();
+}
+
+async fn connect(database_url: &str) -> sqlx::PgPool {
+    match sqlx::PgPool::connect(database_url).await {
+        Ok(pool) => pool,
+        Err(err) => {
+            tracing::error!(error = %err, "database connection failed");
+            eprintln!("Could not connect to the database.");
+            std::process::exit(1);
+        }
+    }
+}
+
+async fn renderer_for(state: &AppState) -> Arc<dyn Renderer> {
+    let Some(path) = state.config.chrome_path.as_deref() else {
+        tracing::info!("page rendering is off");
+        return Arc::new(NoRenderer);
+    };
+    match ChromeRenderer::launch(path, Network::Public).await {
+        Ok(renderer) => {
+            tracing::info!(path = %path.display(), "page rendering uses Chrome");
+            Arc::new(renderer)
+        }
+        Err(err) => {
+            tracing::error!(error = %err, "Chrome did not start");
+            Arc::new(NoRenderer)
+        }
+    }
+}
+
+async fn run_worker(state: AppState, shutdown: CancellationToken) {
+    let renderer = renderer_for(&state).await;
+    let deps = CrawlDeps {
+        pool: state.pool.clone(),
+        client: CrawlClient::new(&state.config.crawler_contact, Network::Public),
+        renderer,
+        settings: CrawlSettings::default(),
+    };
+    let handlers: Vec<Arc<dyn JobHandler>> = vec![Arc::new(CrawlJob { deps })];
+    worker::run(state.pool, handlers, shutdown).await;
 }

@@ -257,6 +257,129 @@ pub async fn get_page(pool: &PgPool, workspace_id: Uuid, id: Uuid) -> Result<Pag
     .ok_or(AppError::NotFound)
 }
 
+pub async fn trim_old_text(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+) -> Result<(), AppError> {
+    sqlx::query(
+        "UPDATE pages SET text = NULL
+         WHERE workspace_id = $1 AND crawl_id IN (
+             SELECT id FROM crawls WHERE workspace_id = $1 AND site_id = $2
+             ORDER BY created_at DESC OFFSET 2
+         )",
+    )
+    .bind(workspace_id)
+    .bind(site_id)
+    .execute(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(())
+}
+
+pub async fn manual_crawls_today(pool: &PgPool, workspace_id: Uuid) -> Result<i64, AppError> {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM crawls
+         WHERE workspace_id = $1 AND trigger = 'manual'
+           AND created_at >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'",
+    )
+    .bind(workspace_id)
+    .fetch_one(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))
+}
+
+pub async fn crawl_in_progress(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+) -> Result<bool, AppError> {
+    let found: bool = sqlx::query_scalar(
+        "SELECT EXISTS(
+            SELECT 1 FROM crawls
+            WHERE workspace_id = $1 AND site_id = $2 AND status IN ('queued', 'running')
+         )",
+    )
+    .bind(workspace_id)
+    .bind(site_id)
+    .fetch_one(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(found)
+}
+
+#[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]
+pub struct PageSummary {
+    pub id: Uuid,
+    pub crawl_id: Uuid,
+    pub url: String,
+    pub depth: i32,
+    pub in_sitemap: bool,
+    pub status_code: Option<i32>,
+    pub content_type: Option<String>,
+    pub fetch_error: Option<String>,
+    pub needed_javascript: bool,
+}
+
+pub async fn list_pages_page(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    crawl_id: Uuid,
+    limit: i64,
+    offset: i64,
+) -> Result<(Vec<PageSummary>, i64), AppError> {
+    let total: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM pages WHERE workspace_id = $1 AND crawl_id = $2")
+            .bind(workspace_id)
+            .bind(crawl_id)
+            .fetch_one(pool)
+            .await
+            .map_err(|err| AppError::Internal(err.into()))?;
+    let pages = sqlx::query_as(
+        "SELECT id, crawl_id, url, depth, in_sitemap, status_code, content_type, fetch_error, needed_javascript
+         FROM pages WHERE workspace_id = $1 AND crawl_id = $2
+         ORDER BY created_at LIMIT $3 OFFSET $4",
+    )
+    .bind(workspace_id)
+    .bind(crawl_id)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok((pages, total))
+}
+
+pub async fn list_crawls_page(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+    limit: i64,
+    offset: i64,
+) -> Result<(Vec<Crawl>, i64), AppError> {
+    let total: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM crawls WHERE workspace_id = $1 AND site_id = $2")
+            .bind(workspace_id)
+            .bind(site_id)
+            .fetch_one(pool)
+            .await
+            .map_err(|err| AppError::Internal(err.into()))?;
+    let crawls = sqlx::query_as(
+        "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
+                pages_crawled, pages_failed, error
+         FROM crawls WHERE workspace_id = $1 AND site_id = $2
+         ORDER BY created_at DESC LIMIT $3 OFFSET $4",
+    )
+    .bind(workspace_id)
+    .bind(site_id)
+    .bind(limit)
+    .bind(offset)
+    .fetch_all(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok((crawls, total))
+}
+
 pub async fn stored_links(
     pool: &PgPool,
     workspace_id: Uuid,

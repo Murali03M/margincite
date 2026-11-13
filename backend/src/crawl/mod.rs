@@ -4,6 +4,7 @@ pub mod guard;
 pub mod render;
 pub mod repo;
 pub mod robots;
+pub mod routes;
 pub mod runner;
 pub mod sitemap;
 pub mod urls;
