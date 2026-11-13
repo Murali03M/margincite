@@ -4,6 +4,7 @@ use sqlx::PgPool;
 
 pub mod auth;
 pub mod config;
+pub mod crawl;
 pub mod envelope;
 pub mod error;
 mod http;
