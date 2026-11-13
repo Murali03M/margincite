@@ -209,9 +209,6 @@ export function useDeleteSite(id: string) {
 	const client = useQueryClient();
 	return useMutation({
 		mutationFn: async () => (await api<{ deleted: boolean }>(`/sites/${id}`, { method: "DELETE" })).data,
-		onSuccess: () => {
-			client.removeQueries({ queryKey: keys.site(id) });
-			return client.invalidateQueries({ queryKey: keys.sites });
-		},
+		onSuccess: () => client.invalidateQueries({ queryKey: keys.sites }),
 	});
 }

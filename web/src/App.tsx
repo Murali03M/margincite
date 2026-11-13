@@ -3,7 +3,9 @@ import { RequireSession } from "./auth/RequireSession";
 import { Shell } from "./ui/Shell";
 import { NotFound } from "./ui/NotFound";
 import { AddSitePage } from "./sites/AddSitePage";
-import { NotBuilt } from "./ui/NotBuilt";
+import { PageDetail } from "./pages/PageDetail";
+import { PagesPage } from "./pages/PagesPage";
+import { SettingsPage } from "./sites/SettingsPage";
 import { SuggestionPage } from "./suggestions/SuggestionPage";
 import { SuggestionsPage } from "./suggestions/SuggestionsPage";
 import { SiteOverview } from "./sites/SiteOverview";
@@ -21,10 +23,11 @@ export function App() {
 					<Route path="/sites/:id" element={<SitePage />}>
 						<Route index element={<SiteOverview />} />
 						<Route path="suggestions" element={<SuggestionsPage />} />
-						<Route path="pages" element={<NotBuilt />} />
-						<Route path="settings" element={<NotBuilt />} />
+						<Route path="pages" element={<PagesPage />} />
+						<Route path="settings" element={<SettingsPage />} />
 					</Route>
 					<Route path="/suggestions/:id" element={<SuggestionPage />} />
+					<Route path="/pages/:id" element={<PageDetail />} />
 					<Route path="*" element={<NotFound />} />
 				</Routes>
 			</Shell>

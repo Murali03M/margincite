@@ -1,7 +1,7 @@
 import type { ItemStatus, SuggestionItem } from "../api/types";
 import { Button } from "../ui/Button";
+import { CrawledLink } from "../ui/CrawledLink";
 import { shortDate } from "../ui/format";
-import { EXTERNAL_REL, safeHref } from "../ui/safeLink";
 import { StatusTag, type Tone } from "../ui/StatusTag";
 import { Table, type Column } from "../ui/Table";
 import { evidenceLines } from "./evidence";
@@ -10,13 +10,7 @@ const STATUS_WORD: Record<ItemStatus, string> = { open: "Open", done: "Done", di
 const STATUS_TONE: Record<ItemStatus, Tone> = { open: "open", done: "course", dismissed: "line" };
 
 function Target({ item }: { item: SuggestionItem }) {
-	const href = item.target_kind === "page" ? safeHref(item.target) : null;
-	if (!href) return <span className="break-all">{item.target}</span>;
-	return (
-		<a href={href} rel={EXTERNAL_REL} target="_blank" className="break-all text-course-deep">
-			{item.target}
-		</a>
-	);
+	return item.target_kind === "page" ? <CrawledLink url={item.target} /> : <span className="break-all">{item.target}</span>;
 }
 
 function Evidence({ evidence }: { evidence: Record<string, unknown> }) {
