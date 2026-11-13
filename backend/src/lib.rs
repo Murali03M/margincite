@@ -3,6 +3,7 @@ use std::sync::Arc;
 use sqlx::PgPool;
 
 pub mod auth;
+pub mod checks;
 pub mod config;
 pub mod crawl;
 pub mod envelope;
