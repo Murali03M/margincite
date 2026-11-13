@@ -41,7 +41,7 @@ test("sign-in explains a backend that cannot be reached", async () => {
 
 test("a_401_on_any_request_returns_to_sign_in", async () => {
 	// The shell asks who is signed in; the server says the token has expired.
-	server.use(http.get("/api/v1/me", () => fail(401, "Token expired.")));
+	server.use(emptySites, http.get("/api/v1/me", () => fail(401, "Token expired.")));
 	renderApp("/");
 	expect(await screen.findByLabelText(/access token/i)).toBeInTheDocument();
 	expect(getToken()).toBeNull();
