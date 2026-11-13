@@ -4,6 +4,8 @@ import { Shell } from "./ui/Shell";
 import { NotFound } from "./ui/NotFound";
 import { AddSitePage } from "./sites/AddSitePage";
 import { NotBuilt } from "./ui/NotBuilt";
+import { SuggestionPage } from "./suggestions/SuggestionPage";
+import { SuggestionsPage } from "./suggestions/SuggestionsPage";
 import { SiteOverview } from "./sites/SiteOverview";
 import { SitePage } from "./sites/SitePage";
 import { SitesPage } from "./sites/SitesPage";
@@ -18,12 +20,11 @@ export function App() {
 					<Route path="/sites/new" element={<AddSitePage />} />
 					<Route path="/sites/:id" element={<SitePage />}>
 						<Route index element={<SiteOverview />} />
-						<Route path="suggestions" element={<NotBuilt />} />
-						<Route path="suggestions/:suggestionId" element={<NotBuilt />} />
+						<Route path="suggestions" element={<SuggestionsPage />} />
 						<Route path="pages" element={<NotBuilt />} />
-						<Route path="pages/:pageId" element={<NotBuilt />} />
 						<Route path="settings" element={<NotBuilt />} />
 					</Route>
+					<Route path="/suggestions/:id" element={<SuggestionPage />} />
 					<Route path="*" element={<NotFound />} />
 				</Routes>
 			</Shell>

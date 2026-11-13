@@ -44,11 +44,11 @@ test("the_overview_shows_score_counts_and_top_suggestions", async () => {
 	const top = screen.getByRole("list", { name: "Top suggestions" });
 	expect(within(top).getByRole("link", { name: "Pages are missing a title" })).toHaveAttribute(
 		"href",
-		"/sites/s1/suggestions/g1",
+		"/suggestions/g1?site=s1",
 	);
 	expect(within(top).getByRole("link", { name: "Pages have no meta description" })).toHaveAttribute(
 		"href",
-		"/sites/s1/suggestions/g2",
+		"/suggestions/g2?site=s1",
 	);
 
 	const facts = screen.getByRole("list", { name: "Crawl facts" });

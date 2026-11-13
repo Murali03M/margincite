@@ -40,3 +40,29 @@ export function Field({ label, hint, error, ...input }: FieldProps) {
 		</div>
 	);
 }
+
+type SelectFieldProps = {
+	label: string;
+	value: string;
+	onChange: (value: string) => void;
+	options: readonly { value: string; label: string }[];
+};
+
+/** A labelled choice from a short list. The label is always visible. */
+export function SelectField({ label, value, onChange, options }: SelectFieldProps) {
+	const id = useId();
+	return (
+		<div className="grid gap-2">
+			<label htmlFor={id} className="font-semibold">
+				{label}
+			</label>
+			<select id={id} className="field" value={value} onChange={(event) => onChange(event.target.value)}>
+				{options.map((option) => (
+					<option key={option.value} value={option.value}>
+						{option.label}
+					</option>
+				))}
+			</select>
+		</div>
+	);
+}

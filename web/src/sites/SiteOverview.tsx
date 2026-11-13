@@ -137,7 +137,7 @@ function TopSuggestions({ siteId, summary }: { siteId: string; summary: SiteSumm
 		<ol aria-label="Top suggestions" className="border-t-2 border-ink">
 			{summary.top.map((item) => (
 				<li key={item.id} className="border-b-2 border-ink py-3">
-					<Link to={`/sites/${siteId}/suggestions/${item.id}`} className="font-semibold text-course-deep">
+					<Link to={`/suggestions/${item.id}?site=${siteId}`} className="font-semibold text-course-deep">
 						{item.title}
 					</Link>
 					<p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-soft">
