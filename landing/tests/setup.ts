@@ -12,7 +12,7 @@ class NoopIntersectionObserver {
 	}
 }
 globalThis.IntersectionObserver ??= NoopIntersectionObserver as unknown as typeof IntersectionObserver;
-window.matchMedia ??= ((query: string) => ({
+if (typeof window !== "undefined") window.matchMedia ??= ((query: string) => ({
 	matches: false,
 	media: query,
 	addEventListener() {},
