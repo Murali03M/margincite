@@ -63,13 +63,7 @@ function Course() {
 	// The start triangle points at the first control.
 	const bearing = (Math.atan2(CONTROLS[0].y - START.y, CONTROLS[0].x - START.x) * 180) / Math.PI + 90;
 	return (
-		<g
-			fill="none"
-			stroke="var(--color-course)"
-			strokeWidth="6"
-			strokeLinecap="round"
-			style={{ mixBlendMode: "multiply" }}
-		>
+		<g data-course fill="none" stroke="var(--color-course)" strokeWidth="6" strokeLinecap="round">
 			{CONTROLS.map((control, i) => (
 				<line
 					key={i}
@@ -134,8 +128,9 @@ function ControlLabel({ index, tags, size }: { index: number; tags: boolean; siz
 				<g className="course-tag" style={step(index)}>
 					<rect x={tagX} y={tagY} width={width} height={height} rx="4" fill="#fff" stroke="var(--color-course)" strokeWidth="2.5" />
 					<text
-						x={tagX + size * 0.75}
+						x={tagX + width / 2}
 						y={tagY + height / 2 + size * 0.35}
+						textAnchor="middle"
 						fontFamily="var(--font-body)"
 						fontSize={size}
 						fontWeight="600"
@@ -145,6 +140,31 @@ function ControlLabel({ index, tags, size }: { index: number; tags: boolean; siz
 					</text>
 				</g>
 			)}
+		</g>
+	);
+}
+
+/** "Start here", on a white knock-out so no contour runs through the words. */
+function StartLabel({ size }: { size: number }) {
+	const label = content.hero.arrowNote.toUpperCase();
+	const width = (textWidth(label) + label.length * 0.09 + 0.9) * size;
+	const x = START.x - 6;
+	const y = START.y + 68;
+	return (
+		<g>
+			<rect data-start-label x={x - width / 2} y={y - size * 1.05} width={width} height={size * 1.5} rx="3" fill="#fff" />
+			<text
+				x={x}
+				y={y}
+				textAnchor="middle"
+				fontFamily="var(--font-body)"
+				fontSize={size}
+				fontWeight="600"
+				letterSpacing="0.09em"
+				fill="var(--color-course-deep)"
+			>
+				{label}
+			</text>
 		</g>
 	);
 }
@@ -178,21 +198,7 @@ export function CourseMap({ viewBox, tags = false, labelSize = 21, className }: 
 			</g>
 
 			<Course />
-
-			<text
-				x={START.x - 6}
-				y={START.y + 66}
-				textAnchor="middle"
-				fontFamily="var(--font-body)"
-				fontSize={labelSize * 0.92}
-				fontWeight="600"
-				letterSpacing="0.09em"
-				fill="var(--color-course-deep)"
-				style={{ textTransform: "uppercase" }}
-				{...halo(labelSize * 0.3)}
-			>
-				{content.hero.arrowNote}
-			</text>
+			<StartLabel size={labelSize * 0.92} />
 
 			{CONTROLS.map((_, i) => (
 				<ControlLabel key={i} index={i} tags={tags} size={labelSize} />

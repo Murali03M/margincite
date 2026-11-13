@@ -69,6 +69,31 @@ it("explains the map with a key in the first screen", () => {
 	expect(screen.getByText("An illustration, not a screenshot.")).toBeInTheDocument();
 });
 
+it("centres each fix title in its tag, so both sides have the same inset", () => {
+	const { container } = render(<CourseMap viewBox="0 0 1600 900" tags />);
+	const tags = [...container.querySelectorAll(".course-tag")];
+	expect(tags).toHaveLength(3);
+	for (const tag of tags) {
+		const box = tag.querySelector("rect")!;
+		const text = tag.querySelector("text")!;
+		const centre = Number(box.getAttribute("x")) + Number(box.getAttribute("width")) / 2;
+		expect(text).toHaveAttribute("text-anchor", "middle");
+		expect(Number(text.getAttribute("x"))).toBeCloseTo(centre, 3);
+	}
+});
+
+it("prints the course in plain course purple, with no blending that shifts its colour", () => {
+	const { container } = render(<CourseMap viewBox="0 0 1600 900" />);
+	const course = container.querySelector("[data-course]")!;
+	expect(course).toHaveAttribute("stroke", "var(--color-course)");
+	expect(course.getAttribute("style") ?? "").not.toMatch(/mix-blend-mode/);
+});
+
+it("knocks the map out behind the start label", () => {
+	const { container } = render(<CourseMap viewBox="0 0 1600 900" />);
+	expect(container.querySelector("rect[data-start-label]")).toHaveAttribute("fill", "#fff");
+});
+
 it("lists the example fixes as text outside the map image", () => {
 	render(<Hero />);
 	const list = screen.getByRole("list", { name: "example.com: 17 notes" });
