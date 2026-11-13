@@ -15,7 +15,6 @@ export const content = {
 	brand: "Margincite",
 	nav: { links: sectionLinks, cta: earlyAccess },
 	hero: {
-		tag: "SEO and AI search, one list",
 		titleLead: "Notes in the",
 		titleAccent: "margin",
 		titleTail: "for your website",

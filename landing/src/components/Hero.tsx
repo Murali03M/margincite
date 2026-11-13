@@ -11,7 +11,7 @@ function MapMargin() {
 			<div className="hero-pad flex flex-col gap-x-10 gap-y-3 py-3.5 xl:flex-row xl:items-center">
 				<p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
 					<span className="label text-course-deep">{hero.sketchCaption}</span>
-					<span className="label rounded-[3px] bg-course px-2 py-0.5 text-white">{hero.badge}</span>
+					<span className="label rounded-[4px] bg-course px-2 py-0.5 text-white">{hero.badge}</span>
 					<span className="text-[0.9375rem] text-ink-soft">{hero.mapNote}</span>
 				</p>
 				<ul aria-label="Map key" className="flex flex-wrap gap-x-6 gap-y-2 xl:ml-auto">

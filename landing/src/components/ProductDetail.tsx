@@ -42,7 +42,7 @@ export function ProductDetail() {
 						<ControlSymbol label="1" className="h-14 w-14 shrink-0 text-course" />
 						<div className="flex flex-1 flex-col items-start gap-2.5 sm:flex-row sm:items-start sm:gap-4">
 							<h3 className="flex-1">{product.note.title}</h3>
-							<span className="label shrink-0 rounded-[3px] bg-course px-2 py-0.5 text-white">
+							<span className="label shrink-0 rounded-[4px] bg-course px-2 py-0.5 text-white">
 								{product.tag}
 							</span>
 						</div>
