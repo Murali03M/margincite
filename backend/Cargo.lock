@@ -1382,6 +1382,7 @@ dependencies = [
  "axum",
  "bytes",
  "chromiumoxide",
+ "ego-tree",
  "futures",
  "quick-xml",
  "reqwest",
@@ -2952,6 +2953,7 @@ dependencies = [
  "idna",
  "percent-encoding",
  "serde",
+ "serde_derive",
 ]
 
 [[package]]
