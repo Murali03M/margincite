@@ -1,4 +1,6 @@
 node_modules
+target
+backend/target
 dist
 dist-ssr
 dist-e2e
@@ -6,6 +8,7 @@ coverage
 test-results
 playwright-report
 .env*
+!.env.example
 .superpowers
 .impeccable/review
 .impeccable/ref
