@@ -87,6 +87,15 @@ impl CrawlClient {
     }
 
     pub async fn fetch(&self, url: &Url) -> Fetched {
+        self.fetch_mode(url, false).await
+    }
+
+    /// Reads the body of any response, not only HTML. Used for robots.txt and sitemaps.
+    pub async fn fetch_text(&self, url: &Url) -> Fetched {
+        self.fetch_mode(url, true).await
+    }
+
+    async fn fetch_mode(&self, url: &Url, read_any: bool) -> Fetched {
         let started = Instant::now();
         let mut current = url.clone();
         let mut redirects = Vec::new();
@@ -114,7 +123,9 @@ impl CrawlClient {
                 current = next;
                 continue;
             }
-            return self.read_body(current, redirects, response, started).await;
+            return self
+                .read_body(current, redirects, response, started, read_any)
+                .await;
         }
     }
 
@@ -163,6 +174,7 @@ impl CrawlClient {
         redirects: Vec<Url>,
         response: reqwest::Response,
         started: Instant,
+        read_any: bool,
     ) -> Fetched {
         let status = Some(response.status().as_u16());
         let headers = response.headers().clone();
@@ -170,7 +182,7 @@ impl CrawlClient {
             .get(reqwest::header::CONTENT_TYPE)
             .and_then(|value| value.to_str().ok())
             .map(str::to_string);
-        if !is_html(content_type.as_deref()) {
+        if !read_any && !is_html(content_type.as_deref()) {
             return Fetched {
                 final_url,
                 status,
