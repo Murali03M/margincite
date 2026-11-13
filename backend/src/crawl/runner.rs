@@ -242,7 +242,8 @@ async fn crawl_pages(
         }
         let pages = fetch_batch(walk.deps, batch).await;
         for page in pages {
-            if page.fetch_error.is_some() {
+            let http_failed = page.row.status_code.unwrap_or(0) >= 500;
+            if page.fetch_error.is_some() || http_failed {
                 failed += 1;
             }
             if !page.hard_failure {

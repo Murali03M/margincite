@@ -19,8 +19,11 @@ impl ChromeRenderer {
         chrome_path: &std::path::Path,
         network: super::client::Network,
     ) -> anyhow::Result<Self> {
+        let profile = std::env::temp_dir().join(format!("margincite-chrome-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&profile)?;
         let config = chromiumoxide::BrowserConfig::builder()
             .chrome_executable(chrome_path)
+            .user_data_dir(&profile)
             .no_sandbox()
             .build()
             .map_err(|err| anyhow::anyhow!(err))?;
@@ -52,20 +55,15 @@ impl Renderer for NoRenderer {
 #[async_trait]
 impl Renderer for ChromeRenderer {
     async fn render(&self, url: &Url) -> Result<String, String> {
-        if let Err(blocked) = permit(self.network, url) {
-            return Err(blocked);
-        }
+        permit(self.network, url)?;
         let _guard = self.gate.lock().await;
         let page = self
             .browser
             .new_page("about:blank")
             .await
             .map_err(|err| err.to_string())?;
-        let loaded = tokio::time::timeout(
-            std::time::Duration::from_secs(15),
-            page.goto(url.as_str()),
-        )
-        .await;
+        let loaded =
+            tokio::time::timeout(std::time::Duration::from_secs(15), page.goto(url.as_str())).await;
         let html = match loaded {
             Ok(Ok(_)) => page.content().await.map_err(|err| err.to_string()),
             Ok(Err(err)) => Err(err.to_string()),

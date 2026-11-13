@@ -98,6 +98,18 @@ impl CrawlClient {
         &self.user_agent
     }
 
+    /// Sends one host to a fixed address. Tests use it so a local site can have a public-looking name.
+    pub fn pin_host(mut self, host: &str, addr: std::net::SocketAddr) -> Self {
+        self.http = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(self.limits.timeout)
+            .user_agent(self.user_agent.clone())
+            .resolve(host, addr)
+            .build()
+            .expect("crawler client");
+        self
+    }
+
     pub async fn fetch(&self, url: &Url) -> Fetched {
         self.fetch_mode(url, false).await
     }
