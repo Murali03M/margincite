@@ -4,6 +4,7 @@ pub mod ai;
 pub mod catalog;
 pub mod content;
 pub mod context;
+pub mod store;
 pub mod technical;
 
 pub use context::{Category, CrawlContext, Finding, PageView, TargetKind};

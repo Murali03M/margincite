@@ -399,12 +399,31 @@ async fn finish_now(
     crawl_id: Uuid,
     done: &Finish,
 ) -> anyhow::Result<()> {
-    repo::finish(&deps.pool, workspace_id, crawl_id, done).await?;
+    let analysed = analyse(deps, workspace_id, crawl_id, done).await;
+    repo::finish(&deps.pool, workspace_id, crawl_id, &analysed).await?;
     if let Ok(crawl) = repo::get_crawl(&deps.pool, workspace_id, crawl_id).await {
         schedule_next(&deps.pool, workspace_id, crawl.site_id).await?;
         repo::trim_old_text(&deps.pool, workspace_id, crawl.site_id).await?;
     }
     Ok(())
+}
+
+/// Runs the checks for a crawl that completed. A failure is kept as the
+/// crawl's `error` and never changes how the crawl ended.
+async fn analyse(deps: &CrawlDeps, workspace_id: Uuid, crawl_id: Uuid, done: &Finish) -> Finish {
+    if done.status != "completed" {
+        return done.clone();
+    }
+    match crate::checks::store::run_for_crawl(&deps.pool, workspace_id, crawl_id).await {
+        Ok(()) => done.clone(),
+        Err(err) => {
+            tracing::error!(%crawl_id, error = %err, "checks failed after a crawl");
+            Finish {
+                error: Some("The checks could not be run for this crawl.".into()),
+                ..done.clone()
+            }
+        }
+    }
 }
 
 pub async fn schedule_next(

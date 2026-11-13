@@ -2,6 +2,8 @@ use serde_json::Value;
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use crate::checks::{CrawlContext, PageView};
+use crate::crawl::extract::PageFacts;
 use crate::error::AppError;
 
 #[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]
@@ -17,6 +19,8 @@ pub struct Crawl {
     pub pages_crawled: i32,
     pub pages_failed: i32,
     pub error: Option<String>,
+    pub score: Option<i32>,
+    pub html_pages: i32,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow, serde::Serialize)]
@@ -61,7 +65,7 @@ pub async fn create_crawl(
 pub async fn get_crawl(pool: &PgPool, workspace_id: Uuid, id: Uuid) -> Result<Crawl, AppError> {
     sqlx::query_as(
         "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
-                pages_crawled, pages_failed, error
+                pages_crawled, pages_failed, error, score, html_pages
          FROM crawls WHERE id = $1 AND workspace_id = $2",
     )
     .bind(id)
@@ -79,7 +83,7 @@ pub async fn list_crawls(
 ) -> Result<Vec<Crawl>, AppError> {
     sqlx::query_as(
         "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
-                pages_crawled, pages_failed, error
+                pages_crawled, pages_failed, error, score, html_pages
          FROM crawls WHERE workspace_id = $1 AND site_id = $2 ORDER BY created_at",
     )
     .bind(workspace_id)
@@ -125,6 +129,7 @@ pub async fn note_discovery(
     Ok(())
 }
 
+#[derive(Debug, Clone)]
 pub struct Finish {
     pub status: String,
     pub stop_reason: String,
@@ -366,7 +371,7 @@ pub async fn list_crawls_page(
             .map_err(|err| AppError::Internal(err.into()))?;
     let crawls = sqlx::query_as(
         "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
-                pages_crawled, pages_failed, error
+                pages_crawled, pages_failed, error, score, html_pages
          FROM crawls WHERE workspace_id = $1 AND site_id = $2
          ORDER BY created_at DESC LIMIT $3 OFFSET $4",
     )
@@ -409,4 +414,146 @@ pub async fn stored_links(
         }
     }
     Ok(links)
+}
+
+/// The most recent crawl of a site, whatever its state.
+pub async fn latest_crawl(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+) -> Result<Option<Crawl>, AppError> {
+    latest_where(pool, workspace_id, site_id, false).await
+}
+
+/// The most recent crawl of a site that finished as `completed`.
+pub async fn latest_completed(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+) -> Result<Option<Crawl>, AppError> {
+    latest_where(pool, workspace_id, site_id, true).await
+}
+
+async fn latest_where(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+    completed_only: bool,
+) -> Result<Option<Crawl>, AppError> {
+    sqlx::query_as(
+        "SELECT id, site_id, status, trigger, stop_reason, robots_txt, sitemap_found, llms_txt_found,
+                pages_crawled, pages_failed, error, score, html_pages
+         FROM crawls
+         WHERE workspace_id = $1 AND site_id = $2 AND (NOT $3 OR status = 'completed')
+         ORDER BY created_at DESC LIMIT 1",
+    )
+    .bind(workspace_id)
+    .bind(site_id)
+    .bind(completed_only)
+    .fetch_optional(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))
+}
+
+/// Keeps a message on a crawl without changing how it ended.
+pub async fn note_error(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    id: Uuid,
+    message: &str,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE crawls SET error = $3 WHERE id = $1 AND workspace_id = $2")
+        .bind(id)
+        .bind(workspace_id)
+        .bind(message)
+        .execute(pool)
+        .await
+        .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(())
+}
+
+type PageRow = (
+    String,
+    i32,
+    bool,
+    Option<i32>,
+    Option<String>,
+    Option<String>,
+    Value,
+    Option<i32>,
+    Option<i32>,
+    bool,
+    Option<String>,
+    bool,
+    Option<Value>,
+    Option<String>,
+);
+
+/// Everything the checks need from one crawl, rebuilt from what was stored.
+pub async fn load_context(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    crawl_id: Uuid,
+) -> Result<CrawlContext, AppError> {
+    let (root, robots_txt, sitemap_found): (String, Option<String>, bool) = sqlx::query_as(
+        "SELECT s.root_url, c.robots_txt, c.sitemap_found
+         FROM crawls c JOIN sites s ON s.id = c.site_id AND s.workspace_id = c.workspace_id
+         WHERE c.id = $1 AND c.workspace_id = $2",
+    )
+    .bind(crawl_id)
+    .bind(workspace_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?
+    .ok_or(AppError::NotFound)?;
+    let rows: Vec<PageRow> = sqlx::query_as(
+        "SELECT url, depth, in_sitemap, status_code, content_type, fetch_error, redirects,
+                response_ms, bytes, is_https, x_robots_tag, needed_javascript, facts, text
+         FROM pages WHERE workspace_id = $1 AND crawl_id = $2 ORDER BY created_at, url",
+    )
+    .bind(workspace_id)
+    .bind(crawl_id)
+    .fetch_all(pool)
+    .await
+    .map_err(|err| AppError::Internal(err.into()))?;
+    Ok(CrawlContext {
+        root: url::Url::parse(&root).map_err(|err| AppError::Internal(err.into()))?,
+        robots_txt,
+        sitemap_found,
+        pages: rows.into_iter().map(page_view).collect(),
+    })
+}
+
+fn page_view(row: PageRow) -> PageView {
+    let (url, depth, in_sitemap, status_code, content_type, fetch_error, redirects) =
+        (row.0, row.1, row.2, row.3, row.4, row.5, row.6);
+    let facts = row
+        .12
+        .and_then(|value| match serde_json::from_value::<PageFacts>(value) {
+            Ok(mut facts) => {
+                if let Some(text) = &row.13 {
+                    facts.text = text.clone();
+                }
+                Some(facts)
+            }
+            Err(err) => {
+                tracing::warn!(%url, error = %err, "stored page facts could not be read");
+                None
+            }
+        });
+    PageView {
+        redirects: serde_json::from_value(redirects).unwrap_or_default(),
+        url,
+        depth,
+        in_sitemap,
+        status_code,
+        content_type,
+        fetch_error,
+        response_ms: row.7,
+        bytes: row.8,
+        is_https: row.9,
+        x_robots_tag: row.10,
+        needed_javascript: row.11,
+        facts,
+    }
 }

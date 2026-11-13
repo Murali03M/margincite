@@ -1,27 +1,27 @@
 use scraper::{Html, Selector};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Heading {
     pub level: u8,
     pub text: String,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Link {
     pub url: Url,
     pub text: String,
     pub nofollow: bool,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Image {
     pub src: String,
     pub alt: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PageFacts {
     pub title: Option<String>,
     pub meta_description: Option<String>,
@@ -31,6 +31,7 @@ pub struct PageFacts {
     pub robots_meta: Option<String>,
     pub has_viewport: bool,
     pub word_count: u32,
+    #[serde(default)]
     pub text: String,
     pub structured_data: Vec<serde_json::Value>,
     pub structured_data_errors: u32,
