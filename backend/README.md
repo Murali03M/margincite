@@ -43,8 +43,11 @@ CRAWLER_CONTACT=https://example.com/margincite-bot
 
 ```bash
 createdb margincite_dev
+set -a && . ./.env && set +a   # the service reads its settings from the environment
 cargo run
 ```
+
+`cargo run` does not read `.env` by itself. `scripts/dev.sh` in the repository root loads it for you and starts the web app too.
 
 Starting the service applies the migrations. It listens on `BIND_ADDR` and runs the background worker in the same process. Ctrl-C stops both.
 

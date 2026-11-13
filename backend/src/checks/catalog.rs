@@ -174,9 +174,9 @@ static CHECKS: &[CheckDef] = &[
     ),
     def(
         "needs_javascript", AI, 3, 3,
-        "Pages that are blank until JavaScript runs",
-        "The words on these pages only appear after scripts run, and many search and AI crawlers do not run scripts, so they see an empty page.",
-        "Ask your developer to send the main text in the page itself, using server-side or pre-built pages.",
+        "Pages with almost no text before JavaScript runs",
+        "These pages send very little text and rely on scripts. Many search and AI crawlers do not run scripts, so they may see a nearly empty page.",
+        "Open the page with JavaScript turned off. If the main text is missing, ask your developer to send it in the page itself, using server-side or pre-built pages.",
     ),
     def(
         "structured_data_missing", AI, 1, 2,

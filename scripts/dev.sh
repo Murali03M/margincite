@@ -24,7 +24,8 @@ fi
 echo "Backend:  http://127.0.0.1:8787"
 echo "Web app:  http://localhost:5174  (sign in with the token from backend/.env)"
 
-(cd "$ROOT/backend" && exec cargo run) &
+# The backend reads its settings from the environment, so load backend/.env for it.
+(cd "$ROOT/backend" && set -a && . ./.env && set +a && exec cargo run) &
 pids+=("$!")
 (cd "$ROOT/web" && exec pnpm dev) &
 pids+=("$!")
