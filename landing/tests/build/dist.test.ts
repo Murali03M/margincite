@@ -54,7 +54,7 @@ it("ships the map artwork as static files with no scripts in them", () => {
 });
 
 it("keeps the direction contract in the built page", () => {
-	expect(html).toContain("DIRECTION CONTRACT (seed b960e27d)");
+	expect(html).toContain("Seed key b960e27d");
 });
 
 it("writes robots.txt and sitemap.xml", () => {

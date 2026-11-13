@@ -44,7 +44,7 @@ export function Nav() {
 
 			{open && (
 				<div id="mobile-menu" className="border-t-2 border-course bg-sheet lg:hidden">
-					<ul className="wrap m-0 flex list-none flex-col p-0 py-3">
+					<ul className="wrap flex flex-col py-3">
 						{LINKS.map((link) => (
 							<li key={link.href} className="border-b border-ink/15">
 								<a

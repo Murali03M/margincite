@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-ssr
+dist-e2e
 coverage
 test-results
 playwright-report
@@ -9,3 +10,4 @@ playwright-report
 .impeccable/review
 .impeccable/ref
 .impeccable/mocks
+.impeccable/questions

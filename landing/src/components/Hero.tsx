@@ -1,5 +1,5 @@
 import { CourseMap } from "./CourseMap";
-import { ArrowIcon, ControlSymbol, KeySwatch, type KeySymbol } from "./symbols";
+import { ArrowIcon, ControlSymbol, KeySwatch } from "./symbols";
 import { content } from "../content";
 
 const hero = content.hero;
@@ -14,10 +14,10 @@ function MapMargin() {
 					<span className="label rounded-[3px] bg-course px-2 py-0.5 text-white">{hero.badge}</span>
 					<span className="text-[0.9375rem] text-ink-soft">{hero.mapNote}</span>
 				</p>
-				<ul aria-label="Map key" className="m-0 flex list-none flex-wrap gap-x-6 gap-y-2 p-0 xl:ml-auto">
+				<ul aria-label="Map key" className="flex flex-wrap gap-x-6 gap-y-2 xl:ml-auto">
 					{hero.key.map((entry) => (
 						<li key={entry.label} className="flex items-center gap-2 text-[0.9375rem] leading-tight">
-							<KeySwatch symbol={entry.symbol as KeySymbol} className="h-[1.15rem] w-auto shrink-0" />
+							<KeySwatch symbol={entry.symbol} className="h-[1.15rem] w-auto shrink-0" />
 							{entry.label}
 						</li>
 					))}
@@ -27,51 +27,49 @@ function MapMargin() {
 	);
 }
 
+/** The words and buttons. On a wide screen they sit in the map's title block. */
+function TitleBlock() {
+	return (
+		<div className="title-block grid gap-x-12 gap-y-7 md:grid-cols-2 md:items-end xl:block">
+			<h1>
+				{hero.titleLead} <span className="text-ink">{hero.titleAccent}</span> {hero.titleTail}
+			</h1>
+			<div>
+				<p className="lead xl:mt-6">{hero.body}</p>
+				<div className="mt-7 flex flex-wrap gap-3 xl:flex-col">
+					<a href={hero.primary.href} className="btn">
+						{hero.primary.label}
+						<ArrowIcon />
+					</a>
+					<a href={hero.secondary.href} className="btn btn-line">
+						{hero.secondary.label}
+					</a>
+				</div>
+				<p className="mt-6 flex items-center gap-2.5 text-ink-soft">
+					<span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full bg-course" />
+					{hero.status}
+				</p>
+			</div>
+		</div>
+	);
+}
+
 export function Hero() {
 	return (
-		<section id="top" className="hero relative mx-auto max-w-[100rem] overflow-hidden">
-			<CourseMap
-				viewBox="0 0 1600 900"
-				tags
-				className="absolute inset-0 hidden h-full w-full xl:block"
-			/>
+		<section id="top" className="hero relative mx-auto max-w-[100rem]">
+			<CourseMap viewBox="0 0 1600 900" tags className="absolute inset-0 hidden h-full w-full xl:block" />
 
-			<div className="hero-copy hero-pad relative z-10 flex flex-col justify-center py-12 xl:h-full xl:pb-28 xl:pt-10">
-				<div className="max-w-[34rem] xl:w-[34%] xl:min-w-[27rem]">
-					<h1>
-						{hero.titleLead} <span className="text-ink">{hero.titleAccent}</span> {hero.titleTail}
-					</h1>
-
-					<p className="lead mt-7 max-w-[32rem]">{hero.body}</p>
-
-					<div className="mt-8 flex flex-wrap gap-3">
-						<a href={hero.primary.href} className="btn">
-							{hero.primary.label}
-							<ArrowIcon />
-						</a>
-						<a href={hero.secondary.href} className="btn btn-line">
-							{hero.secondary.label}
-						</a>
-					</div>
-
-					<p className="mt-7 flex items-center gap-2.5 text-ink-soft">
-						<span aria-hidden className="h-2.5 w-2.5 rounded-full bg-course" />
-						{hero.status}
-					</p>
-				</div>
+			<div className="hero-pad relative z-10 py-12 xl:self-center xl:pb-24 xl:pt-8">
+				<TitleBlock />
 			</div>
 
-			<figure className="m-0 border-t-2 border-course xl:hidden">
-				<CourseMap
-					viewBox="620 110 980 700"
-					labelSize={32}
-					className="block aspect-[980/700] w-full"
-				/>
+			<figure className="border-t-2 border-course xl:hidden">
+				<CourseMap viewBox="590 70 1010 740" labelSize={32} className="block aspect-[1010/740] w-full" />
 			</figure>
 
 			<ol
 				aria-label={hero.sketchCaption}
-				className="hero-pad m-0 grid list-none gap-3 border-t-2 border-course p-0 py-6 sm:grid-cols-3 xl:hidden"
+				className="hero-pad grid gap-3 border-t-2 border-course py-6 sm:grid-cols-3 xl:hidden"
 			>
 				{hero.sketchNotes.map((note, i) => (
 					<li key={note} className="flex items-center gap-3 font-medium leading-snug">

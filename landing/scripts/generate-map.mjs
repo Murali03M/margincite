@@ -186,11 +186,25 @@ const shapes = (field, level, minPoints = 8) =>
 		.filter(Boolean)
 		.join("");
 
-/** A patch of ground: a few soft blobs, roughened by noise so its edge wanders. */
+/** A patch of ground: soft blobs broken up by two scales of noise, so it reads as surveyed, not drawn. */
 function patch(noise, blobs, roughness, offset) {
 	return sampleField((x, y) => {
 		const body = blobs.reduce((sum, blob) => sum + bump(x, y, blob), 0);
-		return body + roughness * (noise(x / 150 + offset, y / 150 + offset) - 0.5);
+		const broad = noise(x / 170 + offset, y / 170 + offset) - 0.5;
+		const fine = noise(x / 55 + offset * 2, y / 55 + offset * 2, 3) - 0.5;
+		return body * 0.82 + roughness * (broad * 1.1 + fine * 0.75);
+	}, true);
+}
+
+/** Wet ground follows the contours, so it is cut from a band of the relief around each centre. */
+function wetGround(noise, height, centres, offset) {
+	return sampleField((x, y) => {
+		const wet = centres.reduce((most, centre) => {
+			const along = bump(x, y, centre);
+			const across = Math.abs(height(x, y) - height(centre[0], centre[1]));
+			return Math.max(most, along - across * 3.4);
+		}, 0);
+		return wet + 0.28 * (noise(x / 60 + offset, y / 60 + offset, 3) - 0.5);
 	}, true);
 }
 
@@ -204,46 +218,58 @@ function smoothTrail(points) {
 	return `M${points[0][0]} ${points[0][1]}${curves.join("")}L${last[0]} ${last[1]}`;
 }
 
+const HILLS = [
+	[980, 250, 150, 0.95], [1290, 420, 190, 0.8], [1090, 700, 150, 0.7], [1500, 170, 150, 0.75],
+	[800, 560, 170, 0.5], [1480, 760, 170, 0.65], [640, 130, 190, 0.5], [300, 720, 240, 0.55],
+	[180, 220, 220, 0.5], [470, 420, 150, 0.35],
+];
+
 export function buildTerrain(seed = 20261113) {
 	const noise = makeNoise(seed);
+	const height = (x, y) =>
+		HILLS.reduce((sum, hill) => sum + bump(x, y, hill), 0) + 0.55 * noise(x / 260, y / 260);
+	const relief = sampleField(height);
 
-	// Relief. The left third stays gentle, because the headline sits there.
-	const hills = [
-		[980, 250, 150, 0.95], [1290, 420, 190, 0.8], [1090, 700, 150, 0.7], [1500, 170, 150, 0.75],
-		[800, 560, 170, 0.5], [1480, 760, 170, 0.65], [640, 130, 190, 0.45], [300, 720, 260, 0.35],
-		[180, 240, 240, 0.3],
-	];
-	const relief = sampleField(
-		(x, y) => hills.reduce((sum, hill) => sum + bump(x, y, hill), 0) + 0.55 * noise(x / 260, y / 260),
-	);
 	const levels = Array.from({ length: 19 }, (_, i) => 0.2 + i * 0.075);
 	const contours = levels.map((level, i) => ({ index: i % 5 === 2, d: shapes(relief, level, 6) }));
+	// Form lines: dashed half-steps that show the shape of the ground between contours.
+	const formLines = [0.4625, 0.6125, 0.7625, 0.9125].map((level) => shapes(relief, level, 10));
 
-	const openLand = patch(noise, [[1330, 380, 120, 1], [1210, 300, 60, 0.8], [900, 830, 90, 1], [1540, 600, 70, 0.9]], 0.5, 3);
-	const roughOpen = patch(noise, [[1330, 390, 165, 1], [900, 830, 130, 1], [760, 330, 70, 0.9]], 0.5, 9);
-	const thicket = patch(noise, [[1150, 540, 110, 1], [1480, 250, 110, 1], [860, 150, 90, 1], [1400, 690, 100, 1], [700, 760, 80, 0.9], [1050, 80, 70, 0.9]], 0.6, 17);
-	const fight = patch(noise, [[1160, 545, 60, 1], [1490, 245, 62, 1], [1405, 700, 55, 1], [860, 150, 45, 0.95]], 0.45, 23);
-	const water = patch(noise, [[1010, 610, 78, 1], [1235, 165, 52, 1], [1560, 430, 50, 0.9]], 0.4, 31);
+	const openLand = patch(noise, [[1330, 380, 110, 1], [1210, 300, 55, 0.9], [900, 830, 85, 1], [1540, 600, 65, 0.9], [420, 200, 60, 0.9], [250, 560, 75, 0.95], [690, 330, 45, 0.85]], 0.62, 3);
+	const roughOpen = patch(noise, [[1330, 390, 150, 1], [900, 830, 120, 1], [760, 330, 70, 0.9], [250, 560, 110, 0.95], [1100, 420, 45, 0.8]], 0.62, 9);
+	const thicket = patch(noise, [[1150, 540, 100, 1], [1480, 250, 100, 1], [860, 150, 85, 1], [1400, 690, 95, 1], [700, 760, 75, 0.95], [1050, 80, 65, 0.9], [130, 110, 85, 0.95], [520, 820, 80, 0.95], [330, 380, 55, 0.85], [1290, 90, 45, 0.85], [960, 470, 40, 0.8]], 0.72, 17);
+	const fight = patch(noise, [[1160, 545, 55, 1], [1490, 245, 58, 1], [1405, 700, 50, 1], [860, 150, 42, 0.95], [130, 110, 40, 0.9], [520, 820, 36, 0.9]], 0.5, 23);
+	const water = wetGround(noise, height, [[1010, 610, 95, 1], [1235, 165, 70, 1], [1560, 430, 70, 0.95], [380, 690, 80, 0.95]], 31);
 
 	const random = mulberry32(seed + 7);
-	const boulders = Array.from({ length: 46 }, () => [n(640 + random() * 940), n(20 + random() * 860), n(2.2 + random() * 2)]);
+	const scatter = (count) => Array.from({ length: count }, () => [n(20 + random() * 1560), n(20 + random() * 860), n(2 + random() * 1.8)]);
 
 	const trails = [
-		[[560, 880], [690, 760], [760, 610], [900, 520], [1040, 470], [1180, 430], [1330, 300], [1460, 130], [1560, 40]],
+		[[0, 610], [180, 640], [340, 560], [470, 600], [600, 700], [690, 760], [760, 610], [900, 520], [1040, 470], [1180, 430], [1330, 300], [1460, 130], [1560, 40]],
 		[[700, 60], [820, 250], [940, 380], [1040, 470], [1120, 610], [1250, 760], [1330, 880]],
 		[[1180, 430], [1320, 520], [1470, 540], [1600, 500]],
+		[[240, 0], [300, 150], [250, 330], [340, 470], [470, 600]],
 	].map(smoothTrail);
 
 	return {
 		contours,
+		formLines,
 		openLand: shapes(openLand, 0.5),
 		roughOpen: shapes(roughOpen, 0.5),
 		thicket: shapes(thicket, 0.5),
 		fight: shapes(fight, 0.5),
 		water: shapes(water, 0.5),
-		boulders,
+		boulders: scatter(70),
+		knolls: scatter(22),
 		trails,
 	};
+}
+
+/** Magnetic north lines: thin, parallel, a few degrees off the sheet's vertical. */
+function northLines() {
+	const lines = [];
+	for (let x = -40; x < WIDTH + 120; x += 150) lines.push(`M${x} ${HEIGHT}L${x - 64} 0`);
+	return `<path d="${lines.join("")}" fill="none" stroke="${INK.water}" stroke-width="1.1" stroke-opacity=".6"/>`;
 }
 
 const contourPaths = (terrain, colour) =>
@@ -256,20 +282,21 @@ export function terrainSvg(terrain) {
 	return [
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice">`,
 		"<defs>",
-		`<pattern id="marsh" width="10" height="7" patternUnits="userSpaceOnUse"><rect width="10" height="7" fill="#DDF0FB"/><path d="M0 3.5H10" stroke="${INK.water}" stroke-width="2.2"/></pattern>`,
+		`<pattern id="marsh" width="10" height="7" patternUnits="userSpaceOnUse"><path d="M0 3.5H10" stroke="${INK.water}" stroke-width="2.2"/></pattern>`,
 		`<pattern id="screen" width="9" height="9" patternUnits="userSpaceOnUse"><rect width="9" height="9" fill="${INK.fight}"/><circle cx="2.5" cy="2.5" r="1.1" fill="#5C9A33"/><circle cx="7" cy="7" r="1.1" fill="#5C9A33"/></pattern>`,
-		`<linearGradient id="clearing" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>`,
 		"</defs>",
 		`<rect width="${WIDTH}" height="${HEIGHT}" fill="#fff"/>`,
 		`<path d="${terrain.roughOpen}" fill="${INK.roughOpen}" fill-rule="evenodd"/>`,
 		`<path d="${terrain.openLand}" fill="${INK.openLand}" fill-rule="evenodd"/>`,
 		`<path d="${terrain.thicket}" fill="${INK.thicket}" fill-rule="evenodd"/>`,
 		`<path d="${terrain.fight}" fill="url(#screen)" fill-rule="evenodd"/>`,
-		`<path d="${terrain.water}" fill="url(#marsh)" stroke="${INK.water}" stroke-width="1.6" fill-rule="evenodd"/>`,
+		`<path d="${terrain.water}" fill="url(#marsh)" fill-rule="evenodd"/>`,
+		northLines(),
+		`<g fill="none" stroke="${INK.contour}" stroke-width="1" stroke-dasharray="7 4" stroke-linecap="round">${terrain.formLines.map((d) => `<path d="${d}"/>`).join("")}</g>`,
 		contourPaths(terrain, INK.contour),
+		`<g fill="${INK.contour}">${terrain.knolls.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${n(r + 1)}"/>`).join("")}</g>`,
 		`<g fill="none" stroke="${INK.black}" stroke-width="1.7" stroke-opacity=".8" stroke-dasharray="9 6" stroke-linecap="round">${terrain.trails.map((d) => `<path d="${d}"/>`).join("")}</g>`,
 		`<g fill="${INK.black}">${terrain.boulders.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join("")}</g>`,
-		`<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#clearing)"/>`,
 		"</svg>",
 	].join("");
 }

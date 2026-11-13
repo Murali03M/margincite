@@ -15,6 +15,7 @@ export function ProductDetail() {
 			style={{
 				["--contour-image" as string]: "url(/map/contours-brown.svg)",
 				["--contour-strength" as string]: 0.3,
+				["--contour-shift" as string]: "18% 40%",
 			}}
 		>
 			<div className="wrap grid items-start gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
@@ -36,7 +37,7 @@ export function ProductDetail() {
 					</ul>
 				</div>
 
-				<article className="rounded-[4px] border-[3px] border-ink bg-sheet shadow-[0_22px_44px_-18px_rgb(74_15_122/0.55)]">
+				<article className="rounded-[4px] border-[3px] border-ink bg-sheet">
 					<header className="flex items-center gap-4 p-5 sm:p-6">
 						<ControlSymbol label="1" className="h-14 w-14 shrink-0 text-course" />
 						<div className="flex flex-1 flex-col items-start gap-2.5 sm:flex-row sm:items-start sm:gap-4">

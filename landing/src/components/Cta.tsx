@@ -11,7 +11,71 @@ type Status =
 
 type CtaProps = { endpoint?: string; fetchFn?: typeof fetch };
 
+type FormProps = {
+	endpoint: string | undefined;
+	email: string;
+	honeypot: string;
+	status: Status;
+	onEmail: (value: string) => void;
+	onHoneypot: (value: string) => void;
+	onSubmit: (event: FormEvent) => void;
+};
+
 const cta = content.cta;
+
+function EarlyAccessForm({ endpoint, email, honeypot, status, onEmail, onHoneypot, onSubmit }: FormProps) {
+	const failed = status.kind === "error";
+	const sending = status.kind === "sending";
+	return (
+		<form action={endpoint} method="post" onSubmit={onSubmit} className="mt-7" noValidate>
+			<div className="flex flex-col gap-3 sm:flex-row">
+				<label htmlFor="cta-email" className="sr-only">
+					{cta.emailLabel}
+				</label>
+				<input
+					id="cta-email"
+					name="email"
+					type="email"
+					required
+					autoComplete="email"
+					placeholder={cta.placeholder}
+					value={email}
+					onChange={(e) => onEmail(e.target.value)}
+					aria-invalid={failed}
+					aria-describedby={failed ? "cta-error" : undefined}
+					className="field flex-1"
+				/>
+				<button type="submit" disabled={sending} className="btn btn-on-course shrink-0">
+					{sending ? cta.sending : cta.button}
+				</button>
+			</div>
+
+			{/* Honeypot: people never see or reach this field, bots fill it in. Its
+			    name is one no autofill or password manager recognises, so a real
+			    visitor's browser never fills it for them. */}
+			<div aria-hidden="true" className="sr-only">
+				<label htmlFor="cta-trap">Leave this empty</label>
+				<input
+					id="cta-trap"
+					name="_gotcha"
+					type="text"
+					tabIndex={-1}
+					autoComplete="off"
+					data-1p-ignore
+					data-lpignore="true"
+					value={honeypot}
+					onChange={(e) => onHoneypot(e.target.value)}
+				/>
+			</div>
+
+			{status.kind === "error" && (
+				<p id="cta-error" role="alert" className="mt-4 rounded-[4px] bg-open px-4 py-2.5 font-semibold text-ink">
+					{cta.errors[status.reason]}
+				</p>
+			)}
+		</form>
+	);
+}
 
 export function Cta({
 	endpoint = import.meta.env.VITE_EARLY_ACCESS_ENDPOINT,
@@ -27,15 +91,10 @@ export function Cta({
 		if (inFlight.current) return;
 		inFlight.current = true;
 		setStatus({ kind: "sending" });
-		const result = await submitEarlyAccess(
-			{ email, honeypot },
-			{ endpoint, fetchFn },
-		);
+		const result = await submitEarlyAccess({ email, honeypot }, { endpoint, fetchFn });
 		inFlight.current = false;
 		setStatus(result.ok ? { kind: "sent" } : { kind: "error", reason: result.reason });
 	};
-
-	const sending = status.kind === "sending";
 
 	return (
 		<section
@@ -44,6 +103,7 @@ export function Cta({
 			style={{
 				["--contour-image" as string]: "url(/map/contours-white.svg)",
 				["--contour-strength" as string]: 0.2,
+				["--contour-shift" as string]: "62% 78%",
 			}}
 		>
 			<div className="wrap grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)]">
@@ -54,65 +114,22 @@ export function Cta({
 
 				<div>
 					<p className="lead">{cta.body}</p>
-
 					{status.kind === "sent" ? (
-						<p
-							role="status"
-							className="mt-7 flex items-center gap-3 rounded-[4px] bg-sheet px-5 py-4 font-semibold text-course-deep"
-						>
+						<p role="status" className="mt-7 flex items-center gap-3 rounded-[4px] bg-sheet px-5 py-4 font-semibold text-course-deep">
 							<FinishSymbol className="h-8 w-8 shrink-0" />
 							{cta.success}
 						</p>
 					) : (
-						<form action={endpoint} method="post" onSubmit={onSubmit} className="mt-7" noValidate>
-							<div className="flex flex-col gap-3 sm:flex-row">
-								<label htmlFor="cta-email" className="sr-only">
-									{cta.emailLabel}
-								</label>
-								<input
-									id="cta-email"
-									name="email"
-									type="email"
-									required
-									autoComplete="email"
-									placeholder={cta.placeholder}
-									value={email}
-									onChange={(e) => setEmail(e.target.value)}
-									aria-invalid={status.kind === "error"}
-									aria-describedby={status.kind === "error" ? "cta-error" : undefined}
-									className="field flex-1"
-								/>
-								<button type="submit" disabled={sending} className="btn btn-on-course shrink-0">
-									{sending ? cta.sending : cta.button}
-								</button>
-							</div>
-
-							{/* Honeypot: people never see or reach this field, bots fill it in. */}
-							<div aria-hidden="true" className="sr-only">
-								<label htmlFor="cta-company">Company</label>
-								<input
-									id="cta-company"
-									name="company"
-									type="text"
-									tabIndex={-1}
-									autoComplete="off"
-									value={honeypot}
-									onChange={(e) => setHoneypot(e.target.value)}
-								/>
-							</div>
-
-							{status.kind === "error" && (
-								<p
-									id="cta-error"
-									role="alert"
-									className="mt-4 rounded-[4px] bg-open px-4 py-2.5 font-semibold text-ink"
-								>
-									{cta.errors[status.reason]}
-								</p>
-							)}
-						</form>
+						<EarlyAccessForm
+							endpoint={endpoint}
+							email={email}
+							honeypot={honeypot}
+							status={status}
+							onEmail={setEmail}
+							onHoneypot={setHoneypot}
+							onSubmit={onSubmit}
+						/>
 					)}
-
 					<p className="mt-5 text-[1rem] text-course-pale">{cta.footnote}</p>
 				</div>
 			</div>

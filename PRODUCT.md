@@ -26,7 +26,7 @@ Margincite measures and reports. It does not promise rankings or citations.
 
 ## Operating Context
 
-- A desktop app (Electron) and a Claude connector, both backed by one hosted Rust service.
+- A desktop app (Electron) and a Claude connector, both backed by one hosted Rust service. The early-access build is for macOS only; other systems come when the app is published.
 - Google Search Console supplies real queries, clicks and impressions.
 - Sites are re-crawled weekly and each fix is confirmed on the next crawl.
 - The public landing page is separate from the app and collects early-access requests.

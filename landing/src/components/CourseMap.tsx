@@ -3,7 +3,7 @@ import { content } from "../content";
 /**
  * The hero illustration: an example site drawn as terrain, with the first
  * three fixes marked as an orienteering course. The terrain is a static SVG
- * built by scripts/generate-map.mjs; the course is drawn on top here.
+ * built by scripts/generate-map.mjs; the course is overprinted on top here.
  */
 type Point = { x: number; y: number };
 type CourseMapProps = {
@@ -30,6 +30,11 @@ const PLACES: readonly Point[] = [
 	{ x: 972, y: 594 },
 ];
 
+const halo = (size: number) =>
+	({ stroke: "#fff", strokeWidth: size, strokeLinejoin: "round", paintOrder: "stroke" }) as const;
+
+const step = (index: number) => ({ ["--step" as string]: index });
+
 /** A straight leg between two marks, stopping short of both, as map convention has it. */
 function leg(from: Point, to: Point, gapFrom: number, gapTo: number) {
 	const length = Math.hypot(to.x - from.x, to.y - from.y);
@@ -43,20 +48,116 @@ function leg(from: Point, to: Point, gapFrom: number, gapTo: number) {
 	};
 }
 
-const step = (index: number) => ({ ["--step" as string]: index });
+/** Roughly how wide a line of Barlow Semi Condensed 600 sets, in ems. */
+export function textWidth(text: string): number {
+	return [...text].reduce((sum, char) => {
+		if (/[iljtfr.,:' ]/.test(char)) return sum + 0.27;
+		if (/[mwMW]/.test(char)) return sum + 0.68;
+		if (/[A-Z]/.test(char)) return sum + 0.52;
+		return sum + 0.45;
+	}, 0);
+}
+
+function Course() {
+	const stops = [START, ...CONTROLS];
+	// The start triangle points at the first control.
+	const bearing = (Math.atan2(CONTROLS[0].y - START.y, CONTROLS[0].x - START.x) * 180) / Math.PI + 90;
+	return (
+		<g
+			fill="none"
+			stroke="var(--color-course)"
+			strokeWidth="6"
+			strokeLinecap="round"
+			style={{ mixBlendMode: "multiply" }}
+		>
+			{CONTROLS.map((control, i) => (
+				<line
+					key={i}
+					className="course-leg"
+					pathLength={1}
+					style={step(i)}
+					{...leg(stops[i], control, i === 0 ? 38 : RADIUS, RADIUS)}
+				/>
+			))}
+			<line
+				className="course-leg"
+				pathLength={1}
+				style={step(CONTROLS.length)}
+				{...leg(CONTROLS[CONTROLS.length - 1], EXIT, RADIUS, 0)}
+			/>
+			<path
+				d={`M${START.x} ${START.y - 36}l31 54h-62Z`}
+				strokeLinejoin="round"
+				transform={`rotate(${bearing.toFixed(1)} ${START.x} ${START.y})`}
+			/>
+			{CONTROLS.map((control, i) => (
+				<circle
+					key={i}
+					data-control={i + 1}
+					className="course-mark"
+					style={step(i)}
+					cx={control.x}
+					cy={control.y}
+					r={RADIUS}
+					fill="none"
+				/>
+			))}
+		</g>
+	);
+}
+
+function ControlLabel({ index, tags, size }: { index: number; tags: boolean; size: number }) {
+	const control = CONTROLS[index];
+	const note = content.hero.sketchNotes[index];
+	const height = size * 2.05;
+	const width = (textWidth(note) + 1.5) * size;
+	const tagX = control.x + RADIUS + 16;
+	const tagY = control.y - height / 2 - (index === 0 ? 14 : 0);
+	// Control 2's number sits above it, because a leg arrives where the others carry theirs.
+	const above = index === 1;
+	return (
+		<g>
+			<text
+				className="course-mark"
+				style={step(index)}
+				x={above ? control.x : control.x - RADIUS - 12}
+				y={above ? control.y - RADIUS - 14 : control.y - RADIUS + 14}
+				textAnchor={above ? "middle" : "end"}
+				fontFamily="var(--font-display)"
+				fontSize={size * 3.3}
+				fill="var(--color-course)"
+				{...halo(size * 0.42)}
+			>
+				{index + 1}
+			</text>
+			{tags && (
+				<g className="course-tag" style={step(index)}>
+					<rect x={tagX} y={tagY} width={width} height={height} rx="4" fill="#fff" stroke="var(--color-course)" strokeWidth="2.5" />
+					<text
+						x={tagX + size * 0.75}
+						y={tagY + height / 2 + size * 0.35}
+						fontFamily="var(--font-body)"
+						fontSize={size}
+						fontWeight="600"
+						fill="var(--color-ink)"
+					>
+						{note}
+					</text>
+				</g>
+			)}
+		</g>
+	);
+}
 
 export function CourseMap({ viewBox, tags = false, labelSize = 21, className }: CourseMapProps) {
-	const stops = [START, ...CONTROLS];
-	const tagHeight = labelSize * 2.05;
-	const tagWidth = (text: string) => text.length * labelSize * 0.455 + labelSize * 1.5;
-
+	const fixes = content.hero.sketchNotes.map((note, i) => `${i + 1}: ${note}`).join(". ");
 	return (
 		<svg
 			viewBox={viewBox}
 			preserveAspectRatio="xMidYMid slice"
 			className={className}
 			role="img"
-			aria-label={content.hero.mapLabel}
+			aria-label={`${content.hero.mapLabel} ${fixes}.`}
 		>
 			<image href="/map/terrain.svg" width="1600" height="900" />
 
@@ -66,11 +167,8 @@ export function CourseMap({ viewBox, tags = false, labelSize = 21, className }: 
 				fontWeight="600"
 				letterSpacing="0.06em"
 				fill="var(--color-ink)"
-				stroke="#fff"
-				strokeWidth={labelSize * 0.32}
-				strokeLinejoin="round"
-				paintOrder="stroke"
 				textAnchor="middle"
+				{...halo(labelSize * 0.32)}
 			>
 				{content.hero.places.map((place, i) => (
 					<text key={place} x={PLACES[i].x} y={PLACES[i].y}>
@@ -79,114 +177,26 @@ export function CourseMap({ viewBox, tags = false, labelSize = 21, className }: 
 				))}
 			</g>
 
-			<g fill="none" stroke="var(--color-course)" strokeWidth="6" strokeLinecap="round">
-				{CONTROLS.map((control, i) => (
-					<line
-						key={i}
-						className="course-leg"
-						pathLength={1}
-						style={step(i)}
-						{...leg(stops[i], control, i === 0 ? 40 : RADIUS, RADIUS)}
-					/>
-				))}
-				<line
-					className="course-leg"
-					pathLength={1}
-					style={step(CONTROLS.length)}
-					{...leg(CONTROLS[CONTROLS.length - 1], EXIT, RADIUS, 0)}
-				/>
-
-				<path
-					d={`M${START.x} ${START.y - 36}l31 54h-62Z`}
-					strokeLinejoin="round"
-					fill="#fff"
-					fillOpacity="0.55"
-				/>
-				{CONTROLS.map((control, i) => (
-					<circle
-						key={i}
-						data-control={i + 1}
-						className="course-mark"
-						style={step(i)}
-						cx={control.x}
-						cy={control.y}
-						r={RADIUS}
-						fill="#fff"
-						fillOpacity="0.35"
-					/>
-				))}
-			</g>
+			<Course />
 
 			<text
-				x={START.x}
-				y={START.y + 58}
+				x={START.x - 6}
+				y={START.y + 66}
 				textAnchor="middle"
 				fontFamily="var(--font-body)"
 				fontSize={labelSize * 0.92}
 				fontWeight="600"
 				letterSpacing="0.09em"
 				fill="var(--color-course-deep)"
-				stroke="#fff"
-				strokeWidth={labelSize * 0.3}
-				strokeLinejoin="round"
-				paintOrder="stroke"
 				style={{ textTransform: "uppercase" }}
+				{...halo(labelSize * 0.3)}
 			>
 				{content.hero.arrowNote}
 			</text>
 
-			{CONTROLS.map((control, i) => {
-				const note = content.hero.sketchNotes[i];
-				const width = tagWidth(note);
-				const tagX = control.x + RADIUS + 16;
-				const tagY = control.y - tagHeight / 2 - (i === 0 ? 14 : 0);
-				return (
-					<g key={note}>
-						<text
-							className="course-mark"
-							style={step(i)}
-							x={i === 1 ? control.x : control.x - RADIUS - 12}
-							y={i === 1 ? control.y - RADIUS - 14 : control.y - RADIUS + 14}
-							textAnchor={i === 1 ? "middle" : "end"}
-							fontFamily="var(--font-display)"
-							fontSize={labelSize * 3.3}
-							fill="var(--color-course)"
-							stroke="#fff"
-							strokeWidth={labelSize * 0.42}
-							strokeLinejoin="round"
-							paintOrder="stroke"
-						>
-							{i + 1}
-						</text>
-						{tags && (
-							<g className="course-tag" style={step(i)}>
-								<rect
-									x={tagX}
-									y={tagY}
-									width={width}
-									height={tagHeight}
-									rx="4"
-									fill="#fff"
-									stroke="var(--color-course)"
-									strokeWidth="2.5"
-								/>
-								<text
-									x={tagX + labelSize * 0.75}
-									y={tagY + tagHeight / 2 + labelSize * 0.35}
-									textLength={width - labelSize * 1.5}
-									lengthAdjust="spacingAndGlyphs"
-									fontFamily="var(--font-body)"
-									fontSize={labelSize}
-									fontWeight="600"
-									fill="var(--color-ink)"
-								>
-									{note}
-								</text>
-							</g>
-						)}
-					</g>
-				);
-			})}
+			{CONTROLS.map((_, i) => (
+				<ControlLabel key={i} index={i} tags={tags} size={labelSize} />
+			))}
 		</svg>
 	);
 }

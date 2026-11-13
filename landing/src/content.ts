@@ -1,3 +1,5 @@
+import type { KeySymbol } from "./components/symbols";
+
 const sectionLinks = [
 	{ label: "Features", href: "#features" },
 	{ label: "How it works", href: "#how" },
@@ -38,7 +40,7 @@ export const content = {
 			{ symbol: "thicket", label: "Needs JavaScript" },
 			{ symbol: "marsh", label: "Slow pages" },
 			{ symbol: "course", label: "Fix order" },
-		],
+		] satisfies readonly { symbol: KeySymbol; label: string }[],
 	},
 	features: {
 		heading: "What it does today",

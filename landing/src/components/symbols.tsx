@@ -58,11 +58,11 @@ export function PlannedSymbol({ className }: SymbolProps) {
 	);
 }
 
-export function NorthArrow({ className }: SymbolProps) {
+export function NorthArrow({ className, weight = 4 }: SymbolProps & { weight?: number }) {
 	return (
 		<svg viewBox="0 0 48 80" className={className} aria-hidden>
-			<path d="M24 76V10M24 6 12 30M24 6l12 24" {...stroke} strokeWidth={4} />
-			<path d="M15 58V42l18 16V42" {...stroke} strokeWidth={4} />
+			<path d="M24 76V10M24 6 12 30M24 6l12 24" {...stroke} strokeWidth={weight} />
+			<path d="M15 58V42l18 16V42" {...stroke} strokeWidth={weight} />
 		</svg>
 	);
 }
@@ -114,7 +114,15 @@ export function KeySwatch({ symbol, className }: SymbolProps & { symbol: KeySymb
 				</g>
 			)}
 			{symbol === "open" && (
-				<rect x="1" y="1" width="46" height="28" rx="3" fill="var(--color-open)" stroke="var(--color-ink)" strokeWidth="1.5" />
+				<g>
+					<rect x="1" y="1" width="46" height="28" rx="3" fill="var(--color-open)" stroke="var(--color-ink)" strokeWidth="1.5" />
+					<path d="M3 21C11 12 19 22 27 14s12-2 18-7" fill="none" stroke="var(--color-contour)" strokeWidth="1.4" strokeLinecap="round" />
+					<g fill="var(--color-ink)">
+						<circle cx="12" cy="9" r="1.5" />
+						<circle cx="24" cy="23" r="1.5" />
+						<circle cx="36" cy="18" r="1.5" />
+					</g>
+				</g>
 			)}
 			{symbol === "thicket" && (
 				<g>

@@ -38,9 +38,21 @@ it("renders the hero headline and both buttons", () => {
 	expect(screen.getByText("Early access. Desktop app for Mac.")).toBeInTheDocument();
 });
 
-it("draws the course map with an accessible name", () => {
+it("names the map and its three fixes for people who cannot see it", () => {
 	render(<CourseMap viewBox="0 0 1600 900" />);
-	expect(screen.getByRole("img", { name: content.hero.mapLabel })).toBeInTheDocument();
+	const name = screen.getByRole("img").getAttribute("aria-label") ?? "";
+	expect(name).toContain(content.hero.mapLabel);
+	content.hero.sketchNotes.forEach((note, i) => expect(name).toContain(`${i + 1}: ${note}`));
+});
+
+it("draws control circles as open rings, with nothing painted inside", () => {
+	const { container } = render(<CourseMap viewBox="0 0 1600 900" />);
+	for (const ring of container.querySelectorAll("[data-control]")) expect(ring).toHaveAttribute("fill", "none");
+});
+
+it("never stretches the lettering on a fix tag", () => {
+	const { container } = render(<CourseMap viewBox="0 0 1600 900" tags />);
+	expect(container.querySelector("[textLength], [textlength]")).toBeNull();
 });
 
 it("marks the three example fixes as numbered controls on the map", () => {

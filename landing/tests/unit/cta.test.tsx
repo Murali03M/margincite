@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 import { Cta } from "../../src/components/Cta";
@@ -52,14 +52,15 @@ it("says sign-up is not connected when there is no endpoint", async () => {
 	expect(await screen.findByRole("alert")).toHaveTextContent("Sign-up is not connected yet. Please try again later.");
 });
 
-it("sends one request when the button is clicked twice", async () => {
+it("sends one request when the form is submitted twice before the first answer", async () => {
 	let release!: (r: Response) => void;
 	const fetchFn = vi.fn().mockReturnValue(new Promise<Response>((r) => { release = r; }));
-	render(<Cta endpoint={endpoint} fetchFn={fetchFn} />);
+	const { container } = render(<Cta endpoint={endpoint} fetchFn={fetchFn} />);
 	await userEvent.type(email(), "a@b.co");
-	await userEvent.click(submit());
-	expect(screen.getByRole("button", { name: "Sending…" })).toBeDisabled();
-	await userEvent.click(screen.getByRole("button", { name: "Sending…" }));
+	const form = container.querySelector("form")!;
+	fireEvent.submit(form);
+	fireEvent.submit(form);
+	expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
 	release(new Response("{}", { status: 200 }));
 	await screen.findByRole("status");
 	expect(fetchFn).toHaveBeenCalledTimes(1);
@@ -67,7 +68,10 @@ it("sends one request when the button is clicked twice", async () => {
 
 it("hides the honeypot field from people", () => {
 	const { container } = render(<Cta endpoint={endpoint} />);
-	const trap = container.querySelector('input[name="company"]')!;
+	const trap = container.querySelector('input[name="_gotcha"]')!;
+	expect(container.querySelector('input[name="company"]')).toBeNull();
+	expect(trap).toHaveAttribute("data-1p-ignore");
+	expect(trap).toHaveAttribute("data-lpignore", "true");
 	expect(trap).toHaveAttribute("tabindex", "-1");
 	expect(trap).toHaveAttribute("autocomplete", "off");
 	expect(trap.closest("[aria-hidden='true']")).not.toBeNull();

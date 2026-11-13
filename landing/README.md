@@ -21,7 +21,7 @@ export PATH="/opt/homebrew/bin:$PATH"
 | `pnpm preview` | Serve the built site at http://localhost:4173 |
 | `pnpm test` | Unit tests |
 | `pnpm test:build` | Checks on the built files. Run `pnpm build` first |
-| `pnpm test:e2e` | Browser tests. Builds and serves the site itself |
+| `pnpm test:e2e` | Browser tests. Builds into `dist-e2e/` with a test sign-up address and serves that, so `dist/` is left alone |
 | `pnpm map` | Redraw the map artwork in `public/map/` |
 
 Unit tests run with two workers because the machine is shared. Add a path to run one file, for example `pnpm exec vitest run tests/unit/cta.test.tsx --maxWorkers=2`.
@@ -31,7 +31,7 @@ Unit tests run with two workers because the machine is shared. Add a path to run
 | Variable | Used when | Meaning |
 |---|---|---|
 | `SITE_URL` | build | The public address, for the canonical link, sitemap and robots.txt. Must start with `http://` or `https://`. Defaults to `https://margincite.com`. |
-| `VITE_EARLY_ACCESS_ENDPOINT` | build | Where the early-access form posts. Must be an `https` address. Without it the form answers "Sign-up is not connected yet." |
+| `VITE_EARLY_ACCESS_ENDPOINT` | build | Where the early-access form posts. Must be an `https` address. Without it the form answers "Sign-up is not connected yet." and the build prints a warning. |
 
 The endpoint must accept a JSON `POST` of `{ "email": "…" }` with `Accept: application/json` and answer with a 2xx status. Formspree works this way. Without JavaScript the form posts to the same address as a normal form.
 

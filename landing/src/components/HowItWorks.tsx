@@ -14,6 +14,7 @@ export function HowItWorks() {
 			style={{
 				["--contour-image" as string]: "url(/map/contours-brown.svg)",
 				["--contour-strength" as string]: 0.16,
+				["--contour-shift" as string]: "84% 12%",
 			}}
 		>
 			<div className="wrap">

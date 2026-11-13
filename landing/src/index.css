@@ -111,11 +111,31 @@
 	.hero-pad {
 		padding-inline: var(--gutter);
 	}
+	.hero {
+		overflow: clip;
+	}
 	@media (min-width: 80rem) {
+		/* As tall as the first screen allows, and never shorter than its own words. */
 		.hero {
-			aspect-ratio: 16 / 9;
-			min-height: 40rem;
-			max-height: calc(100svh - 4.5rem);
+			display: grid;
+			min-height: clamp(42rem, 56.25vw, calc(100svh - 4.5rem));
+		}
+		/* The map's title block: a ruled white panel laid over the terrain. */
+		.title-block {
+			width: clamp(23rem, 31vw, 31rem);
+			border: 2px solid var(--color-course);
+			border-radius: 4px;
+			padding: clamp(1.25rem, 2vw, 2.25rem);
+			background: var(--color-sheet);
+		}
+		.title-block h1 {
+			font-size: clamp(3.9rem, 5.6vw, 5.5rem);
+		}
+		.title-block .lead {
+			font-size: 1.1875rem;
+		}
+		.title-block .btn {
+			width: 100%;
 		}
 	}
 
@@ -156,15 +176,11 @@
 		cursor: pointer;
 		transition:
 			background-color 140ms var(--ease-out-expo),
-			color 140ms var(--ease-out-expo),
-			translate 140ms var(--ease-out-expo);
+			color 140ms var(--ease-out-expo);
 	}
 	.btn:hover:not(:disabled) {
 		background: var(--btn-text, #fff);
 		color: var(--btn-ground, var(--color-course));
-	}
-	.btn:active:not(:disabled) {
-		translate: 0 1px;
 	}
 	.btn:disabled {
 		cursor: progress;
@@ -181,9 +197,8 @@
 		--btn-text: var(--color-course-deep);
 	}
 	.btn-on-course:hover:not(:disabled) {
-		background: var(--color-open);
-		border-color: var(--color-open);
-		color: var(--color-ink);
+		background: var(--color-course-deep);
+		color: #fff;
 	}
 
 	.field {
@@ -222,7 +237,7 @@
 		position: absolute;
 		inset: 0;
 		z-index: -1;
-		background: var(--contour-image) center / 1600px auto;
+		background: var(--contour-image) var(--contour-shift, center) / 1600px auto;
 		opacity: var(--contour-strength, 0.2);
 		pointer-events: none;
 	}

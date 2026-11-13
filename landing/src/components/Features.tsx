@@ -25,7 +25,7 @@ export function Features() {
 								className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-6 border-t-2 border-ink py-7 sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:gap-x-8"
 							>
 								{symbol === "north" ? (
-									<NorthArrow className="mx-auto h-16 w-auto text-course" />
+									<NorthArrow weight={7} className="mx-auto h-[4.75rem] w-auto text-course" />
 								) : (
 									<KeySwatch symbol={symbol} className="mt-1 h-auto w-full" />
 								)}

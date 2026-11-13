@@ -40,13 +40,56 @@ test("an unreachable service shows an error and keeps the email", async ({ page 
 	await expect(page.getByLabel("Email address")).toHaveValue("a@b.co");
 });
 
-for (const width of [320, 390, 768, 1280, 1920]) {
-	test(`a ${width} pixel wide screen does not scroll sideways`, async ({ page }) => {
+for (const width of [320, 390, 768, 1024, 1280, 1920]) {
+	test(`nothing is cut off at ${width} pixels wide`, async ({ page }) => {
 		await page.setViewportSize({ width, height: 800 });
 		await page.goto("/");
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+		// The page clips sideways overflow, so measure the elements themselves.
+		const overflowing = await page.evaluate(() =>
+			[...document.querySelectorAll("main *, header *, footer *")]
+				.filter((el) => !el.closest("svg") && el.getBoundingClientRect().width > 0)
+				.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5 || el.getBoundingClientRect().left < -0.5)
+				.map((el) => `${el.tagName}.${el.className}`.slice(0, 80)),
+		);
+		expect(overflowing).toEqual([]);
 	});
 }
+
+for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900]] as const) {
+	test(`the headline and both buttons fit the first screen at ${width}x${height}`, async ({ page }) => {
+		await page.setViewportSize({ width, height });
+		await page.goto("/");
+		for (const target of [page.getByRole("heading", { level: 1 }), page.getByRole("link", { name: "See how it works" })]) {
+			const box = (await target.boundingBox())!;
+			expect(box.y).toBeGreaterThanOrEqual(72);
+			expect(box.y + box.height).toBeLessThanOrEqual(height);
+		}
+	});
+}
+
+test("phone content keeps a side gutter", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto("/");
+	const note = page.getByRole("list", { name: "example.com: 17 notes" }).getByRole("listitem").first();
+	expect((await note.boundingBox())!.x).toBeGreaterThanOrEqual(16);
+	await page.getByRole("button", { name: "Open menu" }).click();
+	const link = page.locator("#mobile-menu").getByRole("link", { name: "Features" });
+	expect((await link.boundingBox())!.x).toBeGreaterThanOrEqual(16);
+});
+
+test("the header stays in view while scrolling", async ({ page }) => {
+	await page.goto("/");
+	await page.mouse.wheel(0, 1500);
+	await expect(page.getByRole("link", { name: "Margincite home" })).toBeInViewport();
+});
+
+test("the skip link is readable when focused", async ({ page }) => {
+	await page.goto("/");
+	await page.keyboard.press("Tab");
+	const skip = page.getByRole("link", { name: "Skip to content" });
+	await expect(skip).toBeFocused();
+	expect(await skip.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+});
 
 test("the mobile menu opens and leads to a section", async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 800 });
