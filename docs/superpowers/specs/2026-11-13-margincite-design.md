@@ -15,6 +15,17 @@ After the crawler backend was built, the owner decided the desktop app is not ne
 
 Phase 1 is now five plans: landing page (built), backend foundation and crawler (built), checks and suggestions, sign-in and the Claude connector, Google Search Console.
 
+## Amendment, 2026-11-13 (later the same day): a web app first
+
+The owner then asked for a complete web application in the browser, built before the connector, so they can test Margincite on their own company website. This restores approach B from section 5, with a web app in place of the Electron app:
+
+- **A web app comes first.** It covers adding a site, watching the crawl, the ranked suggestions with evidence, marking items done or dismissed, and the crawled pages. Section 6.7's screens apply again, as web pages, except Connections, which waits for Search Console.
+- **There is still no desktop app.**
+- **The Claude connector comes after the web app**, on the same backend.
+- **Sign-in in the web app is the development token for now.** Real sign-in arrives with the connector plan, which needs it anyway.
+
+Order of work: checks and suggestions plus the web app (one plan), then sign-in and the Claude connector, then Google Search Console.
+
 Lines marked **(my call)** were decided by Claude, not by the owner. Everything else was said or approved by the owner in conversation.
 
 ## 1. Intent and why
