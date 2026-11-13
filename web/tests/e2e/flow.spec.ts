@@ -1,0 +1,152 @@
+import { expect, test, type Page } from "@playwright/test";
+import { fakeApi, signIn, startSignedIn } from "./fakeApi";
+
+test("sign_in_add_a_site_watch_the_crawl_and_open_a_suggestion", async ({ page }) => {
+	await fakeApi(page);
+	await signIn(page);
+
+	await expect(page.getByRole("heading", { name: "Add your first site" })).toBeVisible();
+	await page.getByRole("link", { name: "Add a site" }).click();
+	await page.getByLabel("Website address").fill("example.com");
+	await page.getByRole("button", { name: "Add site" }).click();
+
+	await expect(page).toHaveURL(/\/sites\/s1$/);
+	await expect(page.getByText("3 pages crawled so far.")).toBeVisible();
+	await expect(page.getByText("No score yet. It appears when the crawl finishes.")).toBeVisible();
+	await expect(page.getByText("9 pages crawled so far.")).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByText("out of 100")).toBeVisible({ timeout: 10_000 });
+	await expect(page.getByText("72", { exact: true })).toBeVisible();
+
+	await page.getByRole("list", { name: "Top suggestions" }).getByRole("link", { name: "Pages are missing a title" }).click();
+	await expect(page).toHaveURL(/\/suggestions\/g1\?site=s1$/);
+	await expect(page.getByRole("heading", { level: 1, name: "Pages are missing a title" })).toBeVisible();
+	await expect(page.getByText("Title length: 0")).toHaveCount(2);
+
+	const row = page.getByRole("row").filter({ hasText: "example.com/contact" });
+	await row.getByRole("button", { name: /^Done:/ }).click();
+	await expect(row.locator(".tag")).toHaveText("Done");
+	await expect(page.getByText("1 open, 1 done, 0 dismissed")).toBeVisible();
+
+	await page.getByRole("link", { name: "← Back to suggestions" }).click();
+	await expect(page).toHaveURL(/\/sites\/s1\/suggestions$/);
+});
+
+const SCREENS: [string, string | RegExp][] = [
+	["/", "Your sites"],
+	["/sites/s1", "Crawl facts"],
+	["/sites/s1/suggestions", "Suggestions"],
+	["/sites/s1/pages", "Pages"],
+	["/suggestions/g1?site=s1", "Pages are missing a title"],
+	["/pages/p1", /A page with a very long title/],
+];
+
+test("with_the_backend_down_every_screen_says_so_and_recovers_on_retry", async ({ page }) => {
+	const api = await fakeApi(page);
+	api.siteAdded = true;
+	await startSignedIn(page);
+	for (const [path, heading] of SCREENS) {
+		api.down = true;
+		await page.goto(path);
+		await expect(page.getByRole("alert")).toContainText("Margincite can't be reached");
+		api.down = false;
+		await page.getByRole("button", { name: "Retry" }).click();
+		await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible();
+		await expect(page.getByRole("alert")).toHaveCount(0);
+	}
+});
+
+test("an_expired_token_returns_to_sign_in", async ({ page }) => {
+	const api = await fakeApi(page);
+	api.siteAdded = true;
+	await signIn(page);
+	await expect(page.getByRole("heading", { name: "Your sites" })).toBeVisible();
+	api.expired = true;
+	await page.reload();
+	await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+	api.expired = false;
+	await page.getByLabel("Access token").fill("dev-token");
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page.getByRole("heading", { name: "Your sites" })).toBeVisible();
+});
+
+const OVERFLOW_SCREENS = [...SCREENS.map(([path]) => path), "/sites/s1/settings", "/sites/new"];
+
+/** Elements wider than the window, not counting what sits inside a table's own scrolling box. */
+async function overflowing(page: Page): Promise<string[]> {
+	return page.evaluate(() =>
+		[...document.querySelectorAll("main *, header *")]
+			.filter((el) => !el.closest("svg") && el.getBoundingClientRect().width > 0)
+			.filter((el) => {
+				const box = el.closest('[role="region"][tabindex="0"]');
+				return !box || box === el;
+			})
+			.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5 || el.getBoundingClientRect().left < -0.5)
+			.map((el) => `${el.tagName}.${String(el.className)}`.slice(0, 80)),
+	);
+}
+
+for (const width of [390, 1280]) {
+	test(`nothing_is_cut_off_at_${width}_pixels_wide`, async ({ page }) => {
+		const api = await fakeApi(page);
+		api.siteAdded = true;
+		await startSignedIn(page);
+		await page.setViewportSize({ width, height: 800 });
+		for (const path of OVERFLOW_SCREENS) {
+			await page.goto(path);
+			await page.waitForLoadState("networkidle");
+			await expect(page.getByRole("heading").first()).toBeVisible();
+			expect(await overflowing(page), path).toEqual([]);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${path} scrolls sideways`).toBe(true);
+		}
+	});
+}
+
+test("a wide table scrolls inside its own box on a phone", async ({ page }) => {
+	const api = await fakeApi(page);
+	api.siteAdded = true;
+	await startSignedIn(page);
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto("/sites/s1/pages");
+	const box = page.getByRole("region", { name: "Pages from the latest crawl" });
+	await expect(box).toBeVisible();
+	expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("the_app_can_be_used_with_the_keyboard_alone", async ({ page }) => {
+	await fakeApi(page);
+	await startSignedIn(page);
+	await page.goto("/");
+	await expect(page.getByRole("heading", { name: "Add your first site" })).toBeVisible();
+
+	const focusIsVisible = () =>
+		page.evaluate(() => {
+			const style = getComputedStyle(document.activeElement as Element);
+			return style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0;
+		});
+	const focusedName = () => page.evaluate(() => (document.activeElement?.textContent ?? "").trim());
+
+	for (let step = 0; step < 12 && (await focusedName()) !== "Add a site"; step += 1) {
+		await page.keyboard.press("Tab");
+		expect(await focusIsVisible(), `focus ring at step ${step}`).toBe(true);
+	}
+	expect(await focusedName()).toBe("Add a site");
+	await page.keyboard.press("Enter");
+
+	await expect(page.getByRole("heading", { name: "Add a site" })).toBeVisible();
+	const field = page.getByLabel("Website address");
+	for (let step = 0; step < 12 && !(await field.evaluate((el) => el === document.activeElement)); step += 1) {
+		await page.keyboard.press("Tab");
+		expect(await focusIsVisible(), `focus ring on the add page, step ${step}`).toBe(true);
+	}
+	await expect(field).toBeFocused();
+	expect(await focusIsVisible()).toBe(true);
+	await page.keyboard.type("example.com");
+	await page.keyboard.press("Tab");
+	expect(await focusedName()).toBe("Add site");
+	expect(await focusIsVisible()).toBe(true);
+	await page.keyboard.press("Enter");
+
+	await expect(page).toHaveURL(/\/sites\/s1$/);
+	await expect(page.getByRole("heading", { level: 1, name: "example.com" })).toBeVisible();
+});

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Starts the backend and the web app together. Ctrl-C stops both.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"
+
+pids=()
+
+stop() {
+	trap - INT TERM EXIT
+	for pid in "${pids[@]:-}"; do
+		[ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+	done
+	wait 2>/dev/null || true
+}
+trap stop INT TERM EXIT
+
+if [ ! -f "$ROOT/backend/.env" ]; then
+	echo "backend/.env is missing. Copy backend/.env.example to backend/.env and edit it first." >&2
+	exit 1
+fi
+
+echo "Backend:  http://127.0.0.1:8787"
+echo "Web app:  http://localhost:5174  (sign in with the token from backend/.env)"
+
+(cd "$ROOT/backend" && exec cargo run) &
+pids+=("$!")
+(cd "$ROOT/web" && exec pnpm dev) &
+pids+=("$!")
+
+# macOS ships bash 3.2, which has no `wait -n`, so poll: if either half exits, stop the other.
+while kill -0 "${pids[0]}" 2>/dev/null && kill -0 "${pids[1]}" 2>/dev/null; do
+	sleep 1
+done
+echo "One of the two processes ended. Stopping the other." >&2

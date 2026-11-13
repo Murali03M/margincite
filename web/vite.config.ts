@@ -7,6 +7,8 @@ const BACKEND = "http://127.0.0.1:8787";
 
 export default defineConfig({
 	plugins: [react(), tailwindcss()],
+	// DIST_DIR lets the browser tests build somewhere other than the real dist/.
+	build: { outDir: process.env.DIST_DIR ?? "dist" },
 	server: {
 		port: 5174,
 		strictPort: true,
