@@ -5,6 +5,7 @@ use uuid::Uuid;
 
 use super::rank;
 use super::reach::SiteReach;
+use crate::checks::catalog::Available;
 use crate::checks::{availability, catalog, TargetKind};
 use crate::error::AppError;
 
@@ -35,8 +36,9 @@ pub async fn apply(
     }
     upsert_suggestions(&mut tx, workspace_id, site_id, crawl_id).await?;
     upsert_items(&mut tx, workspace_id, site_id, crawl_id).await?;
-    resolve_missing(&mut tx, workspace_id, site_id, crawl_id).await?;
-    store_score(&mut tx, workspace_id, site_id, crawl_id).await?;
+    let available = availability::load(&mut *tx, workspace_id, site_id).await?;
+    resolve_missing(&mut tx, workspace_id, site_id, crawl_id, available).await?;
+    store_score(&mut tx, workspace_id, site_id, crawl_id, available).await?;
     tx.commit().await.map_err(internal)
 }
 
@@ -98,18 +100,29 @@ async fn upsert_items(
 /// keyword item's target reads `"keyword" on <address>`, so the page it needs
 /// read is the address in its evidence. A `broken_page` item follows the same rule: it is done once the page reads
 /// successfully, and is found again, so stays open, while it does not.
+///
+/// A check that could not run in this crawl, because the site has lost what
+/// it needs (Search Console, keywords, an AI run), found nothing for lack of
+/// looking. Its items are left alone.
 async fn resolve_missing(
     tx: &mut Transaction<'_, Postgres>,
     workspace_id: Uuid,
     site_id: Uuid,
     crawl_id: Uuid,
+    available: Available,
 ) -> Result<(), AppError> {
+    let not_run: Vec<&str> = catalog::all()
+        .iter()
+        .filter(|check| check.not_run_reason(available).is_some())
+        .map(|check| check.id)
+        .collect();
     sqlx::query(
         "UPDATE suggestion_items i
          SET status = 'done', resolved_at = now()
          FROM suggestions s
          WHERE i.suggestion_id = s.id AND s.site_id = $2 AND s.workspace_id = $1
            AND i.workspace_id = $1 AND i.status = 'open'
+           AND s.check_id <> ALL($4::text[])
            AND NOT EXISTS (
                SELECT 1 FROM findings f
                WHERE f.crawl_id = $3 AND f.check_id = s.check_id AND f.target = i.target)
@@ -123,6 +136,7 @@ async fn resolve_missing(
     .bind(workspace_id)
     .bind(site_id)
     .bind(crawl_id)
+    .bind(&not_run)
     .execute(&mut **tx)
     .await
     .map_err(internal)?;
@@ -134,8 +148,8 @@ async fn store_score(
     workspace_id: Uuid,
     site_id: Uuid,
     crawl_id: Uuid,
+    available: Available,
 ) -> Result<(), AppError> {
-    let available = availability::load(&mut **tx, workspace_id, site_id).await?;
     let html_pages: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM pages
          WHERE crawl_id = $1 AND workspace_id = $2 AND status_code = 200 AND facts IS NOT NULL",
@@ -161,6 +175,8 @@ async fn store_score(
         .iter()
         .filter_map(|(check_id, count, kind)| {
             let def = catalog::get(check_id)?;
+            // An item kept open for lack of its source is not in this site's total.
+            def.not_run_reason(available).is_none().then_some(())?;
             let kind = if kind == "site" {
                 TargetKind::Site
             } else {

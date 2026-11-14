@@ -506,6 +506,22 @@ async fn google_refusing_the_code_or_failing_stores_nothing(pool: PgPool) {
     }
 }
 
+#[sqlx::test]
+async fn wrong_server_credentials_at_the_code_exchange_are_a_server_error(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    Mock::given(method("POST"))
+        .and(path("/token"))
+        .respond_with(ResponseTemplate::new(401).set_body_json(json!({"error": "invalid_client"})))
+        .mount(&w.mock)
+        .await;
+    let state = w.new_state().await;
+    let (_, location) = w.callback(&format!("code=c&state={state}")).await;
+    assert_eq!(
+        location,
+        w.connections_url("google=error&reason=server_error")
+    );
+}
+
 async fn cleanup(pool: &PgPool, w: &GoogleWorld) {
     sqlx::query("DELETE FROM sites WHERE id = $1")
         .bind(w.site_id)

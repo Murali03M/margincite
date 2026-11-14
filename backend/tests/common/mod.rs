@@ -147,3 +147,6 @@ pub mod google;
 
 #[allow(dead_code)]
 pub mod ai;
+
+#[allow(dead_code)]
+pub mod suggestions;

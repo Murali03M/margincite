@@ -170,9 +170,10 @@ async fn connect(
         .bing
         .user_sites(api_key)
         .await
-        .map_err(|err| match err {
+        .map_err(|err| match &err {
             BingError::Rejected => AppError::Invalid(BAD_KEY.into()),
-            BingError::Transient(message) => AppError::BadGateway(message),
+            BingError::Transient(message) => AppError::BadGateway(message.clone()),
+            BingError::Unrecognised => AppError::BadGateway(err.to_string()),
         })?;
     let Some(site_url) = listed.iter().find(|l| same_listing(l, wanted.as_str())) else {
         return Err(AppError::Invalid(SITE_NOT_IN_ACCOUNT.into()));

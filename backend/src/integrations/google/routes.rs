@@ -219,6 +219,7 @@ async fn finish_sign_in(
         Ok(tokens) => tokens,
         Err(GoogleError::Rejected) => return fail(site, Reason::TokenRejected),
         Err(GoogleError::Transient(_)) => return fail(site, Reason::GoogleUnavailable),
+        Err(GoogleError::ServerCredentials) => return fail(site, Reason::ServerError),
     };
     let Some(refresh_token) = tokens.refresh_token else {
         return fail(site, Reason::NoRefreshToken);
@@ -288,6 +289,9 @@ async fn access_token(
             ))
         }
         Err(GoogleError::Transient(message)) => Err(AppError::BadGateway(message)),
+        Err(GoogleError::ServerCredentials) => {
+            Err(AppError::BadGateway(sync::SERVER_CREDENTIALS.into()))
+        }
     }
 }
 
@@ -315,6 +319,7 @@ async fn readable_properties(
                 "Google would not list the properties. Connect Google Search Console again.".into(),
             ),
             GoogleError::Transient(message) => AppError::BadGateway(message),
+            GoogleError::ServerCredentials => AppError::BadGateway(sync::SERVER_CREDENTIALS.into()),
         })?;
     found.retain(|p| p.permission != "siteUnverifiedUser");
     found.sort_by_key(|p| (!mentions_host(&p.property, host), p.property.clone()));

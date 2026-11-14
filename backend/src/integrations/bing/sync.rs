@@ -83,7 +83,13 @@ impl JobHandler for BingSyncJob {
             return;
         };
         tracing::error!(%site_id, %error, "bing sync failed for good");
-        if let Err(err) = repo::record_error(&self.pool, workspace_id, site_id, SYNC_FAILED).await {
+        // A changed format has its own sentence, and it should stay.
+        let message = if error == BingError::Unrecognised.to_string() {
+            error
+        } else {
+            SYNC_FAILED
+        };
+        if let Err(err) = repo::record_error(&self.pool, workspace_id, site_id, message).await {
             tracing::error!(%site_id, error = %err, "could not record the failed sync");
         }
         schedule_next(&self.pool, workspace_id, site_id).await;
@@ -118,6 +124,9 @@ enum Stop {
     Reconnect,
     /// Try again later.
     Retry(anyhow::Error),
+    /// Bing's answer changed shape. Say so on the connection, keep the stored
+    /// rows, and try again later.
+    Unrecognised,
 }
 
 impl From<BingError> for Stop {
@@ -125,6 +134,7 @@ impl From<BingError> for Stop {
         match err {
             BingError::Rejected => Stop::Reconnect,
             BingError::Transient(message) => Stop::Retry(anyhow::anyhow!(message)),
+            BingError::Unrecognised => Stop::Unrecognised,
         }
     }
 }
@@ -137,6 +147,8 @@ pub async fn sync_site(
     site_id: Uuid,
 ) -> anyhow::Result<()> {
     let Some(secrets) = config.secret_key.as_ref() else {
+        // The key may be set later, so the weekly chain goes on.
+        schedule_next(pool, workspace_id, site_id).await;
         return Ok(());
     };
     let Some(connection) = repo::get_connection(pool, workspace_id, site_id).await? else {
@@ -156,6 +168,11 @@ pub async fn sync_site(
             return Ok(());
         }
         Err(Stop::Retry(err)) => return Err(err),
+        Err(Stop::Unrecognised) => {
+            let message = BingError::Unrecognised.to_string();
+            repo::record_error(pool, workspace_id, site_id, &message).await?;
+            anyhow::bail!(message);
+        }
     };
     if !repo::replace_data(pool, workspace_id, site_id, &data).await? {
         return Ok(());

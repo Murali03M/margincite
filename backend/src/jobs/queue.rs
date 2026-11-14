@@ -113,13 +113,54 @@ pub async fn attach_crawl(pool: &sqlx::PgPool, id: Uuid, crawl_id: Uuid) -> anyh
     Ok(())
 }
 
+/// Remembers which AI run a scheduled job made, so a retry resumes that run
+/// instead of meeting the one-active-run rule.
+pub async fn attach_run(pool: &sqlx::PgPool, id: Uuid, run_id: Uuid) -> anyhow::Result<()> {
+    sqlx::query("UPDATE jobs SET payload = payload || $2 WHERE id = $1")
+        .bind(id)
+        .bind(serde_json::json!({ "run_id": run_id }))
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// Which kinds of job a worker loop takes.
+#[derive(Debug, Clone, Copy)]
+pub enum Lane {
+    Any,
+    Only(&'static [&'static str]),
+    Except(&'static [&'static str]),
+}
+
+impl Lane {
+    fn parts(self) -> (bool, Vec<String>) {
+        let own = |kinds: &[&str]| kinds.iter().map(|k| (*k).to_string()).collect();
+        match self {
+            Lane::Any => (false, Vec::new()),
+            Lane::Only(kinds) => (true, own(kinds)),
+            Lane::Except(kinds) => (false, own(kinds)),
+        }
+    }
+}
+
 pub async fn claim(pool: &sqlx::PgPool, worker: &str) -> anyhow::Result<Option<Job>> {
+    claim_in(pool, worker, Lane::Any).await
+}
+
+/// Claims the next due job of the kinds this lane takes.
+pub async fn claim_in(
+    pool: &sqlx::PgPool,
+    worker: &str,
+    lane: Lane,
+) -> anyhow::Result<Option<Job>> {
+    let (only, kinds) = lane.parts();
     let job = sqlx::query_as::<_, Job>(
         "UPDATE jobs
          SET status = 'running', attempts = attempts + 1, locked_at = now(), locked_by = $1
          WHERE id = (
              SELECT id FROM jobs
              WHERE status = 'queued' AND run_at <= now()
+               AND CASE WHEN $2 THEN kind = ANY($3) ELSE kind <> ALL($3) END
              ORDER BY run_at, created_at
              FOR UPDATE SKIP LOCKED
              LIMIT 1
@@ -127,9 +168,20 @@ pub async fn claim(pool: &sqlx::PgPool, worker: &str) -> anyhow::Result<Option<J
          RETURNING id, kind, payload, attempts",
     )
     .bind(worker)
+    .bind(only)
+    .bind(&kinds)
     .fetch_optional(pool)
     .await?;
     Ok(job)
+}
+
+/// Says a running job's worker is alive, so `release_stale` leaves it alone.
+pub async fn heartbeat(pool: &sqlx::PgPool, id: Uuid) -> anyhow::Result<()> {
+    sqlx::query("UPDATE jobs SET locked_at = now() WHERE id = $1 AND status = 'running'")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
 }
 
 pub async fn complete(pool: &sqlx::PgPool, id: Uuid) -> anyhow::Result<()> {

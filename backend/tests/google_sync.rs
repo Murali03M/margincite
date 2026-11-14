@@ -333,6 +333,34 @@ async fn invalid_grant_marks_the_connection_needs_reconnecting_and_ends_the_job(
 }
 
 #[sqlx::test]
+async fn invalid_client_blames_the_server_credentials_not_the_connection(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    w.connect(PROPERTY).await;
+    w.seed_rows(&[("kept", "https://example.com/a", 1, 10, 3.0)])
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/token"))
+        .respond_with(ResponseTemplate::new(401).set_body_json(json!({
+            "error": "invalid_client", "error_description": "The OAuth client was not found."
+        })))
+        .mount(&w.mock)
+        .await;
+    run(&w).await.unwrap();
+    assert_eq!(w.connection_status().await.as_deref(), Some("connected"));
+    let error: String =
+        sqlx::query_scalar("SELECT error FROM google_connections WHERE site_id = $1")
+            .bind(w.site_id)
+            .fetch_one(&w.pool)
+            .await
+            .unwrap();
+    assert!(error.contains("rejected"), "{error}");
+    assert!(error.contains("GOOGLE_CLIENT_ID") && error.contains("GOOGLE_CLIENT_SECRET"));
+    assert!(!error.contains("invalid_client"));
+    assert_eq!(w.count("search_rows").await, 1);
+    assert_eq!(w.count("jobs").await, 1, "the next daily sync is still queued");
+}
+
+#[sqlx::test]
 async fn a_refused_property_marks_the_connection_needs_reconnecting(pool: PgPool) {
     for answer in [401, 403] {
         let w = GoogleWorld::new(pool.clone()).await;

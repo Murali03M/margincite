@@ -17,6 +17,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use url::Url;
 
+use crate::body::{read_capped, MAX_BODY_BYTES};
 use crate::config::EngineSettings;
 
 pub use claude::ClaudeEngine;
@@ -228,13 +229,14 @@ pub(crate) async fn send(request: reqwest::RequestBuilder) -> Result<Value, Engi
     if !status.is_success() {
         return Err(EngineError::Http(status.as_u16()));
     }
-    let value: Value = response.json().await.map_err(|err| {
+    let body = read_capped(response, MAX_BODY_BYTES).await.map_err(|err| {
         if err.is_timeout() {
             EngineError::Timeout
         } else {
             EngineError::Unreadable
         }
     })?;
+    let value: Value = serde_json::from_slice(&body).map_err(|_| EngineError::Unreadable)?;
     if value.is_object() {
         Ok(value)
     } else {

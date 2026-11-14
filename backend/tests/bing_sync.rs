@@ -189,37 +189,106 @@ async fn field_names_in_any_case_and_counts_as_text_are_understood(pool: PgPool)
         .all(|(_, s, a)| s == "https://blog.example/x" && a == "hi"));
 }
 
-#[sqlx::test]
-async fn an_unexpected_shape_gives_an_empty_result_and_no_crash(pool: PgPool) {
+const FORMAT_ERROR: &str =
+    "Bing replied in a format Margincite does not recognise. The last good data is kept.";
+
+async fn connection_error(w: &GoogleWorld) -> Option<String> {
+    sqlx::query_scalar("SELECT error FROM bing_connections WHERE site_id = $1")
+        .bind(w.site_id)
+        .fetch_one(&w.pool)
+        .await
+        .unwrap()
+}
+
+/// A world that has synced one good backlink before Bing's answer changes.
+async fn world_with_stored_backlinks(pool: PgPool) -> GoogleWorld {
     let w = GoogleWorld::new(pool).await;
+    w.insert_bing("connected").await;
+    w.mock_bing_counts(0, &[("https://example.com/a", 5)]).await;
+    w.mock_bing_counts(1, &[]).await;
+    w.mock_bing_sources("https://example.com/a", &[("https://blog.example/x", "w")])
+        .await;
+    w.run_bing_sync().await.unwrap();
+    assert_eq!(targets(&w).await.len(), 1);
+    w.mock.reset().await;
+    w
+}
+
+#[sqlx::test]
+async fn an_unrecognised_answer_keeps_the_old_backlinks_and_fails_the_job(pool: PgPool) {
+    let w = world_with_stored_backlinks(pool).await;
+    let before = synced_at(&w).await;
     for body in [
         json!({ "d": "nothing here" }),
         json!({ "something": "else" }),
         json!(["plain", "strings"]),
-        json!(null),
         json!({ "d": { "Links": "not a list" } }),
+        json!({ "d": [ { "Count": 4 }, { "Other": "x" } ] }),
     ] {
         w.mock.reset().await;
-        w.insert_bing("connected").await;
-        w.mock_bing("GetLinkCounts", &[], 200, body).await;
-        w.run_bing_sync().await.unwrap();
-        assert_eq!(targets(&w).await, vec![]);
+        w.mock_bing("GetLinkCounts", &[], 200, body.clone()).await;
+        let err = w.run_bing_sync().await.unwrap_err().to_string();
+        assert_eq!(err, FORMAT_ERROR, "{body}");
+        assert_eq!(targets(&w).await.len(), 1, "old data kept for {body}");
+        assert_eq!(sources(&w).await.len(), 1);
+        assert_eq!(connection_error(&w).await.as_deref(), Some(FORMAT_ERROR));
         assert_eq!(w.bing_status().await.as_deref(), Some("connected"));
-        assert!(synced_at(&w).await.is_some());
-        sqlx::query("DELETE FROM bing_connections")
-            .execute(&w.pool)
-            .await
-            .unwrap();
+        assert_eq!(synced_at(&w).await, before, "not marked as synced");
     }
-    // A body that is not JSON at all counts as unexpected too.
-    w.mock.reset().await;
-    w.insert_bing("connected").await;
+}
+
+#[sqlx::test]
+async fn an_answer_that_is_not_json_keeps_the_old_backlinks_and_fails_the_job(pool: PgPool) {
+    let w = world_with_stored_backlinks(pool).await;
     wiremock::Mock::given(wiremock::matchers::method("GET"))
         .respond_with(wiremock::ResponseTemplate::new(200).set_body_string("<html>oops</html>"))
         .mount(&w.mock)
         .await;
-    w.run_bing_sync().await.unwrap();
-    assert_eq!(targets(&w).await, vec![]);
+    assert!(w.run_bing_sync().await.is_err());
+    assert_eq!(targets(&w).await.len(), 1);
+    assert_eq!(connection_error(&w).await.as_deref(), Some(FORMAT_ERROR));
+}
+
+#[sqlx::test]
+async fn an_unrecognised_list_of_links_for_a_page_fails_the_job_too(pool: PgPool) {
+    let w = world_with_stored_backlinks(pool).await;
+    w.mock_bing_counts(0, &[("https://example.com/a", 5)]).await;
+    w.mock_bing_counts(1, &[]).await;
+    w.mock_bing(
+        "GetUrlLinks",
+        &[],
+        200,
+        json!({ "d": [ { "AnchorText": "no url" } ] }),
+    )
+    .await;
+    assert!(w.run_bing_sync().await.is_err());
+    assert_eq!(sources(&w).await.len(), 1, "the old links are kept");
+    assert_eq!(connection_error(&w).await.as_deref(), Some(FORMAT_ERROR));
+}
+
+#[sqlx::test]
+async fn a_genuinely_empty_answer_clears_the_backlinks_and_succeeds(pool: PgPool) {
+    for body in [json!({ "d": [] }), json!({ "d": null }), json!([])] {
+        let w = world_with_stored_backlinks(pool.clone()).await;
+        w.mock_bing("GetLinkCounts", &[], 200, body.clone()).await;
+        w.run_bing_sync().await.unwrap();
+        assert_eq!(targets(&w).await, vec![], "{body}");
+        assert_eq!(connection_error(&w).await, None);
+        assert!(synced_at(&w).await.is_some());
+        sqlx::query("DELETE FROM sites WHERE id = $1")
+            .bind(w.site_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+}
+
+#[sqlx::test]
+async fn a_job_that_fails_for_good_on_a_changed_format_keeps_saying_so(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    w.insert_bing("connected").await;
+    w.bing_handler().on_dead(&w.bing_job(), FORMAT_ERROR).await;
+    assert_eq!(connection_error(&w).await.as_deref(), Some(FORMAT_ERROR));
 }
 
 #[sqlx::test]
@@ -397,4 +466,29 @@ async fn a_job_with_a_bad_payload_fails(pool: PgPool) {
     job.payload = json!({ "site_id": "nope" });
     assert!(w.bing_handler().run(&job).await.is_err());
     assert_eq!(w.bing_handler().kind(), "bing_sync");
+}
+
+#[sqlx::test]
+async fn a_sync_that_finds_no_secret_key_is_put_off_a_week_not_dropped(pool: PgPool) {
+    use std::sync::Arc;
+
+    let w = GoogleWorld::new(pool).await;
+    w.insert_bing("connected").await;
+    let config = Arc::new(common::test_config(&[]));
+    assert!(config.secret_key.is_none());
+    let client = Arc::new(margincite::integrations::bing::BingClient::new(
+        &common::google::bing_base(&w.mock),
+    ));
+    let handler =
+        margincite::integrations::bing::sync::BingSyncJob::new(w.pool.clone(), config, client);
+    handler.run(&w.bing_job()).await.unwrap();
+    assert!(w.bing_requests().await.is_empty());
+    let wait: f64 = sqlx::query_scalar(
+        "SELECT EXTRACT(EPOCH FROM (run_at - now()))::float8 FROM jobs WHERE kind = 'bing_sync' AND status = 'queued'",
+    )
+    .fetch_one(&w.pool)
+    .await
+    .unwrap();
+    let days = wait / 86_400.0;
+    assert!((6.9..7.1).contains(&days), "{days}");
 }

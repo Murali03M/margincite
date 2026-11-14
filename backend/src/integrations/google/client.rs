@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::body::{read_capped, BodyError, MAX_BODY_BYTES};
 use crate::config::GoogleCredentials;
 
 /// Search Console answers within a minute or we give up on the attempt.
@@ -46,6 +47,10 @@ pub enum GoogleError {
     /// Google is busy, unreachable or answered something unexpected. Try again later.
     #[error("{0}")]
     Transient(String),
+    /// The token endpoint refused this server's own client id or secret
+    /// (`invalid_client`). Nothing is wrong with the person's connection.
+    #[error("Google rejected this server's Google credentials.")]
+    ServerCredentials,
 }
 
 /// What the code exchange returns. `Debug` never shows the tokens.
@@ -155,9 +160,13 @@ impl GoogleClient {
             .body(body);
         let response = request.send().await.map_err(unreachable_error)?;
         let status = response.status().as_u16();
-        // At the token endpoint a 400 or 401 means the code or token is dead.
+        // At the token endpoint a 400 or 401 means the code or token is dead,
+        // unless Google says the client itself is wrong.
         if matches!(status, 400 | 401) {
-            return Err(GoogleError::Rejected);
+            let body = read_capped(response, MAX_BODY_BYTES)
+                .await
+                .unwrap_or_default();
+            return Err(refusal(&body));
         }
         decode(status, response).await
     }
@@ -230,6 +239,18 @@ impl GoogleClient {
     }
 }
 
+/// What a refused token request means: only `invalid_client` is about this
+/// server; anything else (`invalid_grant` and the rest) is about the grant.
+fn refusal(body: &[u8]) -> GoogleError {
+    let code = serde_json::from_slice::<serde_json::Value>(body)
+        .ok()
+        .and_then(|value| value.get("error")?.as_str().map(str::to_string));
+    match code.as_deref() {
+        Some("invalid_client") => GoogleError::ServerCredentials,
+        _ => GoogleError::Rejected,
+    }
+}
+
 async fn decode<T: serde::de::DeserializeOwned>(
     status: u16,
     response: reqwest::Response,
@@ -237,9 +258,17 @@ async fn decode<T: serde::de::DeserializeOwned>(
     if !(200..300).contains(&status) {
         return Err(GoogleError::Transient(format!("Google answered {status}.")));
     }
-    response
-        .json::<T>()
+    let body = read_capped(response, MAX_BODY_BYTES)
         .await
+        .map_err(|err| match err {
+            BodyError::TooLarge => {
+                GoogleError::Transient("Google sent an answer that was too large.".into())
+            }
+            BodyError::Read(_) => {
+                GoogleError::Transient("Google sent an answer we could not read.".into())
+            }
+        })?;
+    serde_json::from_slice::<T>(&body)
         .map_err(|_| GoogleError::Transient("Google sent an answer we could not read.".into()))
 }
 

@@ -144,15 +144,15 @@ pub async fn set_target(
     .ok_or(AppError::NotFound)
 }
 
-pub async fn delete(pool: &PgPool, workspace_id: Uuid, id: Uuid) -> Result<(), AppError> {
-    let result = sqlx::query("DELETE FROM site_keywords WHERE id = $1 AND workspace_id = $2")
-        .bind(id)
-        .bind(workspace_id)
-        .execute(pool)
-        .await
-        .map_err(internal)?;
-    if result.rows_affected() == 0 {
-        return Err(AppError::NotFound);
-    }
-    Ok(())
+/// Deletes the keyword and returns the site it belonged to.
+pub async fn delete(pool: &PgPool, workspace_id: Uuid, id: Uuid) -> Result<Uuid, AppError> {
+    sqlx::query_scalar(
+        "DELETE FROM site_keywords WHERE id = $1 AND workspace_id = $2 RETURNING site_id",
+    )
+    .bind(id)
+    .bind(workspace_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(internal)?
+    .ok_or(AppError::NotFound)
 }

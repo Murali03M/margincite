@@ -1,7 +1,7 @@
 //! How much of a site a suggestion touches. Without Search Console that is
-//! the share of working pages; with it, the share of the site's search
-//! impressions that land on the pages with open items. One place, so the
-//! ranking and the score always agree.
+//! the share of working pages; with it, the larger of that and the share of
+//! the site's search impressions that land on the pages with open items. One
+//! place, so the ranking and the score always agree.
 
 use std::collections::HashMap;
 
@@ -89,18 +89,19 @@ impl SiteReach {
         self.impressions.is_some()
     }
 
-    /// The share of the site this check's open items touch, 0.0 to 1.0. Falls
-    /// back to the share of pages when there are no impressions to share out.
+    /// The share of the site this check's open items touch, 0.0 to 1.0: the
+    /// share of working pages, or, with search data, the share of impressions
+    /// on their pages when that is larger. Traffic can raise reach but never
+    /// lower it, so a page nobody visits still counts.
     pub fn reach(&self, check_id: &str, open_items: i64, html_pages: i64, kind: TargetKind) -> f64 {
-        if kind == TargetKind::Page {
-            let by_impressions = self.impressions.as_ref().zip(self.open_pages.get(check_id));
-            if let Some((impressions, pages)) = by_impressions {
-                let pages = pages.iter().map(String::as_str);
-                if let Some(share) = rank::impression_reach(pages, impressions) {
-                    return share;
-                }
-            }
+        let by_pages = rank::reach(open_items, html_pages, kind);
+        if kind != TargetKind::Page {
+            return by_pages;
         }
-        rank::reach(open_items, html_pages, kind)
+        let by_impressions = self.impressions.as_ref().zip(self.open_pages.get(check_id));
+        let share = by_impressions.and_then(|(impressions, pages)| {
+            rank::impression_reach(pages.iter().map(String::as_str), impressions)
+        });
+        share.map_or(by_pages, |share| share.max(by_pages))
     }
 }

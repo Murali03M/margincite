@@ -97,7 +97,10 @@ impl Aim<'_> {
             return true;
         }
         let uses = phrase_count(body, &self.words);
-        uses >= STUFFING_MIN_USES && uses as f64 / body.len() as f64 > STUFFING_SHARE
+        // Every word of the phrase counts, so a two-word keyword said 3 times
+        // in 150 words is 6 words of 150, not 3.
+        let density = (uses * self.words.len()) as f64 / body.len() as f64;
+        uses >= STUFFING_MIN_USES && density > STUFFING_SHARE
     }
 }
 

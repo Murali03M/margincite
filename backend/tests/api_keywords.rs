@@ -414,3 +414,75 @@ async fn deleting_a_site_deletes_its_keywords(pool: PgPool) {
         .unwrap();
     assert_eq!(left, 0);
 }
+
+// ------------------------------------------- the checks follow the keywords
+
+const HOME: &str = "https://example.com/";
+const WIDGETS_PAGE: &str = "https://example.com/widgets";
+
+/// The title check's `(status, open items)` as the checks list shows it.
+async fn title_check(w: &World) -> (String, i64) {
+    let (status, body) = w.get(&format!("/api/v1/sites/{}/checks", w.site_id)).await;
+    assert_eq!(status, 200, "{body}");
+    let entry = body["data"]["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["check_id"] == "keyword_not_in_title")
+        .unwrap()
+        .clone();
+    (
+        entry["status"].as_str().unwrap().to_string(),
+        entry["open"].as_i64().unwrap(),
+    )
+}
+
+#[sqlx::test]
+async fn a_new_keyword_is_checked_at_once_not_shown_as_passed(pool: PgPool) {
+    let w = World::new(pool).await;
+    w.crawl(&[(HOME, 0, "Our shop")]).await;
+    w.add("widgets").await;
+    assert_eq!(title_check(&w).await, ("failed".to_string(), 1));
+}
+
+#[sqlx::test]
+async fn changing_a_keywords_page_runs_the_checks_again(pool: PgPool) {
+    let w = World::new(pool).await;
+    w.crawl(&[(HOME, 0, "Our shop"), (WIDGETS_PAGE, 1, "Widgets for sale")])
+        .await;
+    let (status, body) = w
+        .post(json!({ "keyword": "widgets", "target_url": HOME }))
+        .await;
+    assert_eq!(status, 201, "{body}");
+    assert_eq!(title_check(&w).await.0, "failed");
+    let id = body["data"]["id"].as_str().unwrap();
+    let (status, _) = w
+        .send(
+            "test-token",
+            reqwest::Method::PATCH,
+            &format!("/api/v1/keywords/{id}"),
+            Some(json!({ "target_url": WIDGETS_PAGE })),
+        )
+        .await;
+    assert_eq!(status, 200);
+    assert_eq!(title_check(&w).await.0, "passed");
+}
+
+#[sqlx::test]
+async fn deleting_a_keyword_runs_the_checks_again(pool: PgPool) {
+    let w = World::new(pool).await;
+    w.crawl(&[(HOME, 0, "Our shop")]).await;
+    let widgets = w.add("widgets").await["id"].as_str().unwrap().to_string();
+    w.add("gadgets").await;
+    assert_eq!(title_check(&w).await, ("failed".to_string(), 2));
+    let (status, _) = w
+        .send(
+            "test-token",
+            reqwest::Method::DELETE,
+            &format!("/api/v1/keywords/{widgets}"),
+            None,
+        )
+        .await;
+    assert_eq!(status, 200);
+    assert_eq!(title_check(&w).await, ("failed".to_string(), 1));
+}

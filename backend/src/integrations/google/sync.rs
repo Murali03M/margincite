@@ -31,6 +31,8 @@ const NEEDS_RECONNECTING: &str =
     "Google no longer accepts this connection. Connect Google Search Console again.";
 const PROPERTY_DENIED: &str =
     "Google denied access to this property. Connect again, and check you can see it in Search Console.";
+/// Shown on the connection when Google refuses this server's own client.
+pub const SERVER_CREDENTIALS: &str = "Google rejected this server's Google credentials. Check GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the server.";
 const UNREADABLE_TOKEN: &str = "The saved Google connection could not be read. Connect again.";
 const SYNC_FAILED: &str = "The last sync failed. It will be tried again, or press Sync now.";
 
@@ -164,6 +166,9 @@ enum Stop {
     Reconnect(&'static str),
     /// Try again later.
     Retry(anyhow::Error),
+    /// The server's own Google credentials were refused. The connection is
+    /// fine; say what to fix and try again tomorrow.
+    ServerCredentials,
 }
 
 impl From<GoogleError> for Stop {
@@ -171,6 +176,7 @@ impl From<GoogleError> for Stop {
         match err {
             GoogleError::Rejected => Stop::Reconnect(PROPERTY_DENIED),
             GoogleError::Transient(message) => Stop::Retry(anyhow::anyhow!(message)),
+            GoogleError::ServerCredentials => Stop::ServerCredentials,
         }
     }
 }
@@ -211,6 +217,11 @@ pub async fn sync_site(
             return Ok(());
         }
         Err(Stop::Retry(err)) => return Err(err),
+        Err(Stop::ServerCredentials) => {
+            repo::record_error(pool, workspace_id, site_id, SERVER_CREDENTIALS).await?;
+            schedule_next(pool, workspace_id, site_id).await;
+            return Ok(());
+        }
     };
     if !repo::replace_data(pool, workspace_id, site_id, &data).await? {
         return Ok(());

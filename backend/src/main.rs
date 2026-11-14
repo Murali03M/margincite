@@ -1,13 +1,14 @@
 use std::sync::Arc;
 
-use margincite::ai::run::AiRunJob;
+use margincite::ai::run::{AiRunJob, KIND as AI_KIND};
 use margincite::config::Config;
 use margincite::crawl::client::{CrawlClient, Network};
 use margincite::crawl::render::{ChromeRenderer, NoRenderer, Renderer};
 use margincite::crawl::runner::{CrawlDeps, CrawlJob, CrawlSettings};
 use margincite::integrations::bing::sync::BingSyncJob;
 use margincite::integrations::google::sync::GoogleSyncJob;
-use margincite::jobs::worker::{self, JobHandler};
+use margincite::jobs::queue::Lane;
+use margincite::jobs::worker::{self, JobHandler, Timing};
 use margincite::{service, AppState};
 use tokio_util::sync::CancellationToken;
 
@@ -39,7 +40,7 @@ async fn main() {
     tracing::info!(%addr, "listening");
     let state = AppState::new(pool, Arc::new(config));
     let shutdown = CancellationToken::new();
-    let worker = tokio::spawn(run_worker(state.clone(), shutdown.clone()));
+    let workers = tokio::spawn(run_workers(state.clone(), shutdown.clone()));
     tokio::select! {
         result = axum::serve(listener, service(state)) => {
             if let Err(err) = result {
@@ -49,7 +50,7 @@ async fn main() {
         _ = tokio::signal::ctrl_c() => tracing::info!("shutting down"),
     }
     shutdown.cancel();
-    worker.await.ok();
+    workers.await.ok();
 }
 
 async fn connect(database_url: &str) -> sqlx::PgPool {
@@ -88,7 +89,9 @@ async fn renderer_for(state: &AppState) -> Arc<dyn Renderer> {
     }
 }
 
-async fn run_worker(state: AppState, shutdown: CancellationToken) {
+/// AI runs take minutes, so they get a worker loop of their own and crawls and
+/// syncs never wait behind them.
+async fn run_workers(state: AppState, shutdown: CancellationToken) {
     let renderer = renderer_for(&state).await;
     let deps = CrawlDeps {
         pool: state.pool.clone(),
@@ -110,5 +113,16 @@ async fn run_worker(state: AppState, shutdown: CancellationToken) {
         )),
         Arc::new(AiRunJob::new(state.pool.clone(), state.engines.clone())),
     ];
-    worker::run(state.pool, handlers, shutdown).await;
+    let lanes = [Lane::Only(&[AI_KIND]), Lane::Except(&[AI_KIND])];
+    let loops = lanes.map(|lane| {
+        worker::run_lane(
+            state.pool.clone(),
+            handlers.clone(),
+            lane,
+            Timing::default(),
+            shutdown.clone(),
+        )
+    });
+    let [ai, general] = loops;
+    tokio::join!(ai, general);
 }

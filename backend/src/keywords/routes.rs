@@ -16,6 +16,7 @@ use crate::crawl::urls::normalize;
 use crate::envelope::Envelope;
 use crate::error::AppError;
 use crate::integrations::google::search::{self, SearchNumbers};
+use crate::integrations::google::sync::refresh_checks;
 use crate::sites::repo::{self as sites, Site};
 use crate::sites::scope::SiteScope;
 use crate::AppState;
@@ -144,6 +145,8 @@ async fn create_keyword(
     let keyword = clean_keyword(&body.keyword)?;
     let target = clean_target(&site, body.target_url.as_deref())?;
     let row = repo::create(&state.pool, ws, site_id, &keyword, target.as_deref()).await?;
+    // The checks list must not call a keyword's checks passed before they ran.
+    refresh_checks(&state.pool, ws, site_id).await;
     let out = single(present(&state, ws, site_id, vec![row]).await?)?;
     Ok((StatusCode::CREATED, Json(Envelope::ok(out))))
 }
@@ -164,6 +167,7 @@ async fn update_keyword(
     let site = sites::get(&state.pool, ws, existing.site_id).await?;
     let target = clean_target(&site, body.target_url.as_deref())?;
     let row = repo::set_target(&state.pool, ws, id, target.as_deref()).await?;
+    refresh_checks(&state.pool, ws, site.id).await;
     let out = single(present(&state, ws, site.id, vec![row]).await?)?;
     Ok(Json(Envelope::ok(out)))
 }
@@ -173,7 +177,9 @@ async fn delete_keyword(
     principal: Principal,
     Path(id): Path<Uuid>,
 ) -> Result<Json<Envelope<serde_json::Value>>, AppError> {
-    repo::delete(&state.pool, principal.workspace_id, id).await?;
+    let ws = principal.workspace_id;
+    let site_id = repo::delete(&state.pool, ws, id).await?;
+    refresh_checks(&state.pool, ws, site_id).await;
     Ok(Json(Envelope::ok(serde_json::json!({ "deleted": true }))))
 }
 

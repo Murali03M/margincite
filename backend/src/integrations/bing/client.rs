@@ -11,6 +11,7 @@ use serde_json::Value;
 use url::Url;
 
 use super::parse;
+use crate::body::{read_capped, BodyError, MAX_BODY_BYTES};
 
 pub const PRODUCTION_BASE: &str = "https://ssl.bing.com/webmaster/api.svc/json/";
 const TIMEOUT: Duration = Duration::from_secs(60);
@@ -24,6 +25,10 @@ pub enum BingError {
     /// Bing is busy, unreachable or answered something unusable. Try again later.
     #[error("{0}")]
     Transient(String),
+    /// Bing answered, but not in a shape this code reads. Never treated as
+    /// "no data", so a format change cannot wipe what was stored.
+    #[error("Bing replied in a format Margincite does not recognise. The last good data is kept.")]
+    Unrecognised,
 }
 
 /// A page of your site that other sites link to, and how many links.
@@ -66,10 +71,12 @@ impl BingClient {
     /// The sites in the key's Bing Webmaster Tools account.
     pub async fn user_sites(&self, api_key: &str) -> Result<Vec<String>, BingError> {
         let rows = self.rows("GetUserSites", api_key, &[]).await?;
-        Ok(rows
+        let found: Vec<String> = rows
             .iter()
             .filter_map(|row| parse::text(row, &["url"]))
-            .collect())
+            .collect();
+        ensure_readable(rows.len(), found.len())?;
+        Ok(found)
     }
 
     /// One 0-based page of the pages of `site_url` that are linked to.
@@ -83,7 +90,7 @@ impl BingClient {
         let params = [("siteUrl", site_url), ("page", page.as_str())];
         let rows = self.rows("GetLinkCounts", api_key, &params).await?;
         let mut unmapped = (0, 0);
-        let found = rows
+        let found: Vec<LinkCount> = rows
             .iter()
             .filter_map(|row| {
                 let Some(url) = parse::text(row, &["url"]) else {
@@ -99,6 +106,7 @@ impl BingClient {
             .collect();
         note_unmapped("GetLinkCounts", unmapped.0, "Url");
         note_unmapped("GetLinkCounts", unmapped.1, "Count");
+        ensure_readable(rows.len(), found.len())?;
         Ok(found)
     }
 
@@ -118,7 +126,7 @@ impl BingClient {
         ];
         let rows = self.rows("GetUrlLinks", api_key, &params).await?;
         let mut without_url = 0;
-        let found = rows
+        let found: Vec<LinkSource> = rows
             .iter()
             .filter_map(|row| {
                 let Some(source_url) = parse::text(row, &["url"]) else {
@@ -132,6 +140,7 @@ impl BingClient {
             })
             .collect();
         note_unmapped("GetUrlLinks", without_url, "Url");
+        ensure_readable(rows.len(), found.len())?;
         Ok(found)
     }
 
@@ -149,7 +158,15 @@ impl BingClient {
             .extend_pairs(params);
         let response = self.http.get(url).send().await.map_err(unreachable_error)?;
         let status = response.status().as_u16();
-        let body = response.text().await.unwrap_or_default();
+        let body = match read_capped(response, MAX_BODY_BYTES).await {
+            Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+            Err(BodyError::TooLarge) => {
+                return Err(BingError::Transient(
+                    "Bing sent an answer that was too large.".into(),
+                ))
+            }
+            Err(BodyError::Read(err)) => return Err(unreachable_error(err)),
+        };
         if matches!(status, 401 | 403) || (status == 400 && says_key_is_bad(&body)) {
             return Err(BingError::Rejected);
         }
@@ -159,18 +176,31 @@ impl BingClient {
         let parsed = serde_json::from_str::<Value>(&body).map(parse::unwrap_body);
         let Ok(value) = parsed else {
             tracing::warn!(method, "Bing sent an answer that is not JSON");
-            return Ok(Vec::new());
+            return Err(BingError::Unrecognised);
         };
+        // Only a list with nothing in it, or a null, means "no data".
+        if value.is_null() {
+            return Ok(Vec::new());
+        }
         let found = parse::rows(&value);
-        if !found.recognised && !value.is_null() {
+        if !found.recognised {
             tracing::warn!(
                 method,
                 fields = ?parse::field_names(&value),
                 "no list of rows found in Bing's answer"
             );
+            return Err(BingError::Unrecognised);
         }
         Ok(found.rows.into_iter().cloned().collect())
     }
+}
+
+/// Rows came back but none could be read: the field names have changed.
+fn ensure_readable(sent: usize, read: usize) -> Result<(), BingError> {
+    if sent > 0 && read == 0 {
+        return Err(BingError::Unrecognised);
+    }
+    Ok(())
 }
 
 /// Bing answers a bad key with 400 and a message naming it.

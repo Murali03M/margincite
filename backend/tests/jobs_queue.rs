@@ -2,8 +2,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use margincite::jobs::queue::{self, Job};
-use margincite::jobs::worker::{self, JobHandler};
+use margincite::jobs::queue::{self, Job, Lane};
+use margincite::jobs::worker::{self, JobHandler, Timing};
 use serde_json::json;
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -293,6 +293,212 @@ async fn a_job_of_unknown_kind_is_failed_with_a_reason(pool: PgPool) {
     assert!(error.contains("No handler"));
     shutdown.cancel();
     running.await.unwrap();
+}
+
+const AI: &[&str] = &["ai_run"];
+
+#[sqlx::test]
+async fn each_lane_takes_only_its_own_kinds(pool: PgPool) {
+    let ai = due(&pool, "ai_run").await;
+    let crawl = due(&pool, "crawl").await;
+    let took = queue::claim_in(&pool, "a", Lane::Only(AI))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(took.id, ai);
+    assert!(queue::claim_in(&pool, "a", Lane::Only(AI))
+        .await
+        .unwrap()
+        .is_none());
+    let took = queue::claim_in(&pool, "g", Lane::Except(AI))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(took.id, crawl);
+    assert!(queue::claim_in(&pool, "g", Lane::Except(AI))
+        .await
+        .unwrap()
+        .is_none());
+}
+
+#[sqlx::test]
+async fn a_crawl_is_claimed_while_an_ai_job_is_running(pool: PgPool) {
+    due(&pool, "ai_run").await;
+    queue::claim_in(&pool, "a", Lane::Only(AI))
+        .await
+        .unwrap()
+        .unwrap();
+    let crawl = due(&pool, "crawl").await;
+    let took = queue::claim_in(&pool, "g", Lane::Except(AI))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(took.id, crawl);
+}
+
+struct Kind(&'static str, Mutex<Vec<Uuid>>);
+
+#[async_trait]
+impl JobHandler for Kind {
+    fn kind(&self) -> &'static str {
+        self.0
+    }
+    async fn run(&self, job: &Job) -> anyhow::Result<()> {
+        self.1.lock().unwrap().push(job.id);
+        Ok(())
+    }
+}
+
+#[sqlx::test]
+async fn two_lanes_never_take_the_same_job(pool: PgPool) {
+    let ai = Arc::new(Kind("ai_run", Mutex::new(Vec::new())));
+    let other = Arc::new(Kind("crawl", Mutex::new(Vec::new())));
+    let timing = Timing {
+        poll: Duration::from_millis(20),
+        ..Timing::default()
+    };
+    let shutdown = CancellationToken::new();
+    let lanes = [
+        (Lane::Only(AI), ai.clone() as Arc<dyn JobHandler>),
+        (Lane::Except(AI), other.clone()),
+    ];
+    let loops: Vec<_> = lanes
+        .into_iter()
+        .map(|(lane, handler)| {
+            tokio::spawn(worker::run_lane(
+                pool.clone(),
+                vec![handler],
+                lane,
+                timing,
+                shutdown.clone(),
+            ))
+        })
+        .collect();
+    let mut ids = Vec::new();
+    for _ in 0..6 {
+        ids.push(due(&pool, "ai_run").await);
+        ids.push(due(&pool, "crawl").await);
+    }
+    for id in &ids {
+        wait_for_status(&pool, *id, "done").await;
+    }
+    shutdown.cancel();
+    for l in loops {
+        l.await.unwrap();
+    }
+    let (ai, other) = (
+        ai.1.lock().unwrap().clone(),
+        other.1.lock().unwrap().clone(),
+    );
+    assert_eq!(
+        (ai.len(), other.len()),
+        (6, 6),
+        "each job ran once, in its own lane"
+    );
+}
+
+#[sqlx::test]
+async fn a_job_with_a_current_heartbeat_is_not_released(pool: PgPool) {
+    let id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO jobs (id, kind, payload, status, run_at, attempts, locked_at, locked_by)
+         VALUES ($1, 'ai_run', '{}', 'running', now(), 1, now() - interval '16 minutes', 'live')",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    queue::heartbeat(&pool, id).await.unwrap();
+    let released = queue::release_stale(&pool, Duration::from_secs(15 * 60))
+        .await
+        .unwrap();
+    assert_eq!(released, 0);
+}
+
+#[sqlx::test]
+async fn a_job_whose_worker_stopped_beating_fifteen_minutes_ago_is_released(pool: PgPool) {
+    let id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO jobs (id, kind, payload, status, run_at, attempts, locked_at, locked_by)
+         VALUES ($1, 'ai_run', '{}', 'running', now(), 1, now(), 'dead')",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    queue::heartbeat(&pool, id).await.unwrap();
+    sqlx::query(
+        "UPDATE jobs SET locked_at = now() - interval '15 minutes 5 seconds' WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let released = queue::release_stale(&pool, Duration::from_secs(15 * 60))
+        .await
+        .unwrap();
+    assert_eq!(released, 1);
+}
+
+struct Slow(Mutex<u32>);
+
+#[async_trait]
+impl JobHandler for Slow {
+    fn kind(&self) -> &'static str {
+        "slow"
+    }
+    async fn run(&self, _job: &Job) -> anyhow::Result<()> {
+        *self.0.lock().unwrap() += 1;
+        tokio::time::sleep(Duration::from_millis(2500)).await;
+        Ok(())
+    }
+}
+
+#[sqlx::test]
+async fn the_worker_keeps_a_long_job_alive_so_it_is_not_run_twice(pool: PgPool) {
+    let slow = Arc::new(Slow(Mutex::new(0)));
+    let timing = Timing {
+        poll: Duration::from_millis(100),
+        heartbeat: Duration::from_millis(100),
+        stale_after: Duration::from_secs(1),
+    };
+    let shutdown = CancellationToken::new();
+    // The second loop would take the job again if it were released as stale.
+    let busy = tokio::spawn(worker::run_lane(
+        pool.clone(),
+        vec![slow.clone()],
+        Lane::Only(&["slow"]),
+        timing,
+        shutdown.clone(),
+    ));
+    let checker = tokio::spawn(worker::run_lane(
+        pool.clone(),
+        vec![slow.clone()],
+        Lane::Only(&["slow"]),
+        timing,
+        shutdown.clone(),
+    ));
+    let id = due(&pool, "slow").await;
+    wait_for_status(&pool, id, "running").await;
+    for _ in 0..60 {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let status: String = sqlx::query_scalar("SELECT status FROM jobs WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        if status == "done" {
+            break;
+        }
+    }
+    shutdown.cancel();
+    busy.await.unwrap();
+    checker.await.unwrap();
+    assert_eq!(
+        *slow.0.lock().unwrap(),
+        1,
+        "the job was never released and run again"
+    );
 }
 
 async fn wait_for_status(pool: &PgPool, id: Uuid, wanted: &str) {

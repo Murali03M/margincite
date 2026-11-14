@@ -79,7 +79,10 @@ impl JobHandler for AiRunJob {
                 Err(err) => return Err(err.into()),
             },
             None => match self.start_scheduled(workspace_id, site_id).await? {
-                Some(run) => run,
+                Some(run) => {
+                    self.remember_run(job, &run).await?;
+                    run
+                }
                 None => return Ok(()),
             },
         };
@@ -92,23 +95,29 @@ impl JobHandler for AiRunJob {
             return;
         };
         tracing::error!(%site_id, %error, "ai run failed for good");
-        // A run left queued or running would block the site's next one.
-        match repo::active_run(&self.pool, workspace_id, site_id).await {
-            Ok(Some(run)) => {
-                if let Err(err) =
-                    repo::finish_run(&self.pool, run.id, "failed", Some(STOPPED)).await
-                {
-                    tracing::error!(%site_id, error = %err, "could not mark the run failed");
-                }
+        // A run left queued or running would block the site's next one. Only
+        // the run this job carries is touched: a job without one made none.
+        if let Some(id) = run_id(job) {
+            if let Err(err) = repo::finish_run(&self.pool, id, "failed", Some(STOPPED)).await {
+                tracing::error!(%site_id, error = %err, "could not mark the run failed");
             }
-            Ok(None) => {}
-            Err(err) => tracing::error!(%site_id, error = %err, "could not look up the run"),
         }
         schedule_next(&self.pool, workspace_id, site_id).await;
     }
 }
 
 impl AiRunJob {
+    /// Writes the new run's id into the job, so a retry resumes this run
+    /// instead of meeting the one-active-run rule. When that cannot be done
+    /// the run is failed, so it does not hold the site's place.
+    async fn remember_run(&self, job: &Job, run: &Run) -> anyhow::Result<()> {
+        if let Err(err) = queue::attach_run(&self.pool, job.id, run.id).await {
+            let _ = repo::finish_run(&self.pool, run.id, "failed", Some(STOPPED)).await;
+            return Err(err);
+        }
+        Ok(())
+    }
+
     /// A weekly run: made when its job comes due, and only when there is
     /// something to ask and an engine to ask, and no run is under way.
     async fn start_scheduled(
@@ -118,7 +127,12 @@ impl AiRunJob {
     ) -> Result<Option<Run>, AppError> {
         let prompts = repo::list_prompts(&self.pool, workspace_id, site_id).await?;
         let ids = self.engines.ids();
-        if prompts.is_empty() || ids.is_empty() {
+        if ids.is_empty() {
+            // Keys may be added later, so the weekly chain goes on.
+            schedule_next(&self.pool, workspace_id, site_id).await;
+            return Ok(None);
+        }
+        if prompts.is_empty() {
             return Ok(None);
         }
         let total = i32::try_from(prompts.len() * ids.len()).unwrap_or(i32::MAX);

@@ -191,6 +191,23 @@ fn a_keyword_that_is_over_3_percent_of_the_words_is_stuffing() {
 }
 
 #[test]
+fn a_two_word_keyword_counts_both_words_towards_the_density() {
+    // Three uses of a two-word keyword in 150 words: 6 of 150 words, 4%.
+    let mut page = good("blue widgets");
+    page.facts.as_mut().unwrap().text =
+        format!("{} {}", "word ".repeat(144), "blue widgets ".repeat(3));
+    assert_eq!(
+        ids(&run(&aimed("blue widgets", page))),
+        vec!["keyword_stuffing"]
+    );
+    // The same three uses in 300 words: 6 of 300 words, 2%.
+    let mut fine = good("blue widgets");
+    fine.facts.as_mut().unwrap().text =
+        format!("{} {}", "word ".repeat(294), "blue widgets ".repeat(3));
+    assert!(only(&run(&aimed("blue widgets", fine)), "keyword_stuffing").is_empty());
+}
+
+#[test]
 fn three_repeats_in_the_title_is_stuffing() {
     let mut page = good("widgets");
     page.facts.as_mut().unwrap().title = Some("Widgets widgets widgets for sale".into());
