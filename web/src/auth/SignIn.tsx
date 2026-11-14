@@ -38,28 +38,34 @@ export function SignIn() {
 	}
 
 	return (
-		<main className="wrap grid max-w-[38rem] gap-6 py-10">
-			<Logo />
-			<h1>Sign in</h1>
-			<p>
-				This is the development sign-in. Paste the access token from <code>backend/.env</code>. It is kept in
-				this browser tab only, and it is gone when you close the tab.
-			</p>
-			<form onSubmit={submit} className="grid gap-4" noValidate>
-				<Field
-					label="Access token"
-					type="password"
-					autoComplete="off"
-					value={value}
-					onChange={(event) => setValue(event.target.value)}
-					error={error}
-				/>
-				<div>
-					<Button type="submit" busy={checking}>
-						{checking ? "Checking…" : "Sign in"}
-					</Button>
+		<div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+			<main className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-sm grid gap-6">
+				<div className="flex justify-center pb-2">
+					<Logo />
 				</div>
-			</form>
-		</main>
+				<div className="text-center">
+					<h1 className="text-2xl font-bold text-slate-900 tracking-tight">Sign in</h1>
+					<p className="mt-2 text-xs text-slate-500 leading-relaxed">
+						This is the development sign-in. Paste the access token from <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-slate-700">backend/.env</code>. It is kept in
+						this browser tab only, and it is gone when you close the tab.
+					</p>
+				</div>
+				<form onSubmit={submit} className="grid gap-4" noValidate>
+					<Field
+						label="Access token"
+						type="password"
+						autoComplete="off"
+						value={value}
+						onChange={(event) => setValue(event.target.value)}
+						error={error}
+					/>
+					<div className="pt-2">
+						<Button type="submit" busy={checking} className="w-full">
+							{checking ? "Checking…" : "Sign in"}
+						</Button>
+					</div>
+				</form>
+			</main>
+		</div>
 	);
 }

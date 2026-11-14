@@ -16,12 +16,16 @@ type TableProps<T> = {
 };
 
 /**
- * A ruled table in the reading face with tabular figures. On a narrow screen it scrolls
- * sideways inside its own region, which can be focused and scrolled with the keyboard.
+ * A sleek card-enclosed table with refined borders, hover transitions, and accessible keyboard scroll.
  */
 export function Table<T>({ caption, columns, rows, rowKey }: TableProps<T>) {
 	return (
-		<div role="region" aria-label={caption} tabIndex={0} className="overflow-x-auto">
+		<div
+			role="region"
+			aria-label={caption}
+			tabIndex={0}
+			className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+		>
 			<table className="data-table">
 				<caption className="sr-only">{caption}</caption>
 				<thead>

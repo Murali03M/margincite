@@ -10,16 +10,22 @@ const STATUS_WORD: Record<ItemStatus, string> = { open: "Open", done: "Done", di
 const STATUS_TONE: Record<ItemStatus, Tone> = { open: "open", done: "course", dismissed: "line" };
 
 function Target({ item }: { item: SuggestionItem }) {
-	return item.target_kind === "page" ? <CrawledLink url={item.target} /> : <span className="break-all">{item.target}</span>;
+	return item.target_kind === "page" ? (
+		<CrawledLink url={item.target} />
+	) : (
+		<span className="break-all font-mono text-xs text-slate-700">{item.target}</span>
+	);
 }
 
 function Evidence({ evidence }: { evidence: Record<string, unknown> }) {
 	const lines = evidenceLines(evidence);
-	if (lines.length === 0) return <span className="text-ink-soft">No details recorded.</span>;
+	if (lines.length === 0) return <span className="text-xs text-slate-400">No details recorded.</span>;
 	return (
-		<ul className="grid gap-1">
+		<ul className="grid gap-1 text-xs text-slate-600">
 			{lines.map((line, index) => (
-				<li key={`${index}-${line}`}>{line}</li>
+				<li key={`${index}-${line}`} className="rounded bg-slate-50 px-2 py-0.5 font-mono text-[11px] border border-slate-100">
+					{line}
+				</li>
 			))}
 		</ul>
 	);
@@ -43,12 +49,15 @@ export function ItemsTable({ items, onChange }: Props) {
 			header: "Status",
 			cell: (item) => <StatusTag tone={STATUS_TONE[item.status]}>{STATUS_WORD[item.status]}</StatusTag>,
 		},
-		{ header: "First seen", cell: (item) => shortDate(item.first_seen) },
+		{
+			header: "First seen",
+			cell: (item) => <span className="text-xs text-slate-500 font-medium">{shortDate(item.first_seen)}</span>,
+		},
 		{ header: "Evidence", cell: (item) => <Evidence evidence={item.evidence} /> },
 		{
 			header: "Change",
 			cell: (item) => (
-				<div className="flex flex-wrap gap-2">
+				<div className="flex flex-wrap gap-1.5">
 					{actions.map(([status, word]) => (
 						<Button
 							key={status}
