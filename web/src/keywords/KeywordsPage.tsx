@@ -56,7 +56,8 @@ export function KeywordsPage() {
 				<div className="grid gap-3">
 					{keywords.data.every((row) => row.position === null) && (
 						<p className="text-xs leading-relaxed text-slate-500">
-							Position, clicks and impressions come from Google Search Console (last 28 days). Connect it on{" "}
+							Position, clicks and impressions come from Google Search Console (last 28 days). They appear once it is connected
+							and has synced; see{" "}
 							<Link to={`/sites/${id}/connections`} className="font-semibold text-indigo-600">
 								Connections
 							</Link>

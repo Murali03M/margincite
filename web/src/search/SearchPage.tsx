@@ -46,7 +46,7 @@ export function SearchPage() {
 
 	if (organic.clicks === null) {
 		return (
-			<Empty title="Search Console is not connected" action={<ButtonLink to={`/sites/${id}/connections`}>Open Connections</ButtonLink>}>
+			<Empty title="No search numbers yet" action={<ButtonLink to={`/sites/${id}/connections`}>Open Connections</ButtonLink>}>
 				{organic.reason ?? "Connect Google Search Console to see how your site does in Google."}
 			</Empty>
 		);

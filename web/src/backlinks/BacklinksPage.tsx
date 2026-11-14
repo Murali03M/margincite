@@ -41,7 +41,7 @@ export function BacklinksPage() {
 
 	if (backlinks.total === null) {
 		return (
-			<Empty title="Bing is not connected" action={<ButtonLink to={`/sites/${id}/connections`}>Open Connections</ButtonLink>}>
+			<Empty title="No backlink numbers yet" action={<ButtonLink to={`/sites/${id}/connections`}>Open Connections</ButtonLink>}>
 				{backlinks.reason ?? "Connect Bing Webmaster Tools to see who links to your site."}
 			</Empty>
 		);

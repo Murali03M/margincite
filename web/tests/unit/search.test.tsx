@@ -82,7 +82,7 @@ test("not connected explains and links to Connections", async () => {
 		http.get("/api/v1/sites/s1/metrics", () => ok(emptyMetrics())),
 	);
 	renderApp("/sites/s1/search");
-	expect(await screen.findByText("Search Console is not connected")).toBeInTheDocument();
+	expect(await screen.findByText("No search numbers yet")).toBeInTheDocument();
 	expect(screen.getByText("Connect Google Search Console to see organic traffic.")).toBeInTheDocument();
 	expect(screen.getByRole("link", { name: "Open Connections" })).toHaveAttribute("href", "/sites/s1/connections");
 });

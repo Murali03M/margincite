@@ -81,7 +81,7 @@ test("not connected explains and links to Connections", async () => {
 		http.get("/api/v1/sites/s1/metrics", () => ok(emptyMetrics())),
 	);
 	renderApp("/sites/s1/backlinks");
-	expect(await screen.findByText("Bing is not connected")).toBeInTheDocument();
+	expect(await screen.findByText("No backlink numbers yet")).toBeInTheDocument();
 	expect(screen.getByText("Connect Bing Webmaster Tools to see backlinks.")).toBeInTheDocument();
 	expect(screen.getByRole("link", { name: "Open Connections" })).toHaveAttribute("href", "/sites/s1/connections");
 });
