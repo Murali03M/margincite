@@ -43,7 +43,14 @@ impl SiteScope {
         check_scheme_and_credentials(&url)?;
         let host = public_host(&url)?;
         let path_prefix = path_prefix(url.path());
-        let root = root_url(url.scheme(), &host, &path_prefix)?;
+        // Crawl the host the person typed. `www` and the bare name are one site,
+        // but only one of them may exist in DNS.
+        let fetch_host = url
+            .host_str()
+            .ok_or(ScopeError::BadUrl)?
+            .trim_end_matches('.')
+            .to_ascii_lowercase();
+        let root = root_url(url.scheme(), &fetch_host, &path_prefix)?;
         Ok(SiteScope {
             root,
             host,
@@ -127,10 +134,9 @@ mod tests {
 
     #[test]
     fn www_and_bare_host_are_the_same_site() {
-        assert_eq!(
-            SiteScope::parse("www.example.com").unwrap().host,
-            "example.com"
-        );
+        let with_www = SiteScope::parse("www.example.com").unwrap();
+        assert_eq!(with_www.host, "example.com");
+        assert_eq!(with_www.root.as_str(), "https://www.example.com/");
         assert_eq!(SiteScope::parse("EXAMPLE.com").unwrap().host, "example.com");
     }
 
