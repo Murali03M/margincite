@@ -247,6 +247,8 @@ fn row(query: &str, page: &str, impressions: i64) -> QueryPage {
         page: page.into(),
         clicks: 0,
         impressions,
+        ctr: 0.0,
+        position: 3.0,
     }
 }
 

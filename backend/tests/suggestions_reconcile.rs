@@ -589,3 +589,112 @@ async fn a_broken_page_that_timed_out_this_time_stays_open(pool: PgPool) {
         Some("open")
     );
 }
+
+#[sqlx::test]
+async fn a_fixed_striking_distance_item_is_resolved_by_the_next_crawl(pool: PgPool) {
+    let s = site(&pool).await;
+    let target = format!("\"widgets\" on {A}");
+    let finding = Finding::page(
+        "search_striking_distance",
+        &target,
+        json!({"query": "widgets", "url": A, "position": 8.0, "impressions": 300, "clicks": 2}),
+    );
+    crawl(&pool, &s, &[A], std::slice::from_ref(&finding)).await;
+    // The crawl could not read the page: nothing is proven.
+    crawl_rows(&pool, &s, &[timed_out(A)], &[]).await;
+    assert_eq!(
+        status_of(&pool, &s, "search_striking_distance", &target)
+            .await
+            .as_deref(),
+        Some("open")
+    );
+    // The page reads fine and no longer qualifies: the item is done.
+    crawl(&pool, &s, &[A], &[]).await;
+    assert_eq!(
+        status_of(&pool, &s, "search_striking_distance", &target)
+            .await
+            .as_deref(),
+        Some("done")
+    );
+}
+
+async fn connect_with_rows(pool: &PgPool, s: &Site, rows: &[(&str, i64)]) {
+    sqlx::query(
+        "INSERT INTO google_connections (site_id, workspace_id, refresh_token_sealed, property, status)
+         VALUES ($1, $2, 'sealed', 'sc-domain:example.com', 'connected')",
+    )
+    .bind(s.site_id)
+    .bind(s.workspace_id)
+    .execute(pool)
+    .await
+    .unwrap();
+    for (page, impressions) in rows {
+        sqlx::query(
+            "INSERT INTO search_rows (workspace_id, site_id, query, page, clicks, impressions, ctr, position)
+             VALUES ($1, $2, 'q', $3, 0, $4, 0, 5)",
+        )
+        .bind(s.workspace_id)
+        .bind(s.site_id)
+        .bind(page)
+        .bind(impressions)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+}
+
+async fn reach_of(pool: &PgPool, s: &Site, check: &str) -> f64 {
+    let (rows, _) = sugg::list(
+        pool,
+        s.workspace_id,
+        s.site_id,
+        ListFilter::default(),
+        1,
+        100,
+    )
+    .await
+    .unwrap();
+    rows.iter().find(|r| r.check_id == check).unwrap().reach
+}
+
+#[sqlx::test]
+async fn with_search_console_a_suggestions_reach_is_its_share_of_impressions(pool: PgPool) {
+    let s = site(&pool).await;
+    let found = [on_page("title_missing", A)];
+    crawl(&pool, &s, &[A, B, C], &found).await;
+    // Without Search Console: one page of three.
+    assert!((reach_of(&pool, &s, "title_missing").await - 1.0 / 3.0).abs() < 1e-9);
+    // With it: page A gets 600 of the site's 1000 impressions.
+    connect_with_rows(&pool, &s, &[(A, 600), (B, 300), (C, 100)]).await;
+    assert!((reach_of(&pool, &s, "title_missing").await - 0.6).abs() < 1e-9);
+}
+
+#[sqlx::test]
+async fn keyword_style_items_count_the_page_in_their_evidence(pool: PgPool) {
+    let s = site(&pool).await;
+    let finding = Finding::page(
+        "keyword_not_in_title",
+        &format!("\"widgets\" on {A}"),
+        json!({"keyword": "widgets", "url": A, "landing_source": "set"}),
+    );
+    crawl(&pool, &s, &[A, B], &[finding]).await;
+    connect_with_rows(&pool, &s, &[(A, 750), (B, 250)]).await;
+    assert!((reach_of(&pool, &s, "keyword_not_in_title").await - 0.75).abs() < 1e-9);
+}
+
+#[sqlx::test]
+async fn reach_falls_back_to_pages_when_the_site_has_no_impressions(pool: PgPool) {
+    let s = site(&pool).await;
+    crawl(&pool, &s, &[A, B], &[on_page("title_missing", A)]).await;
+    connect_with_rows(&pool, &s, &[(A, 0)]).await;
+    assert!((reach_of(&pool, &s, "title_missing").await - 0.5).abs() < 1e-9);
+}
+
+#[sqlx::test]
+async fn a_site_level_suggestion_still_reaches_the_whole_site(pool: PgPool) {
+    let s = site(&pool).await;
+    let sitemap = Finding::site("sitemap_missing", "https://example.com/", json!({}));
+    crawl(&pool, &s, &[A], &[sitemap]).await;
+    connect_with_rows(&pool, &s, &[(A, 10)]).await;
+    assert_eq!(reach_of(&pool, &s, "sitemap_missing").await, 1.0);
+}

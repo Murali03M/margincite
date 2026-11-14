@@ -15,6 +15,7 @@ use crate::crawl::repo as crawls;
 use crate::crawl::urls::normalize;
 use crate::envelope::Envelope;
 use crate::error::AppError;
+use crate::integrations::google::search::{self, SearchNumbers};
 use crate::sites::repo::{self as sites, Site};
 use crate::sites::scope::SiteScope;
 use crate::AppState;
@@ -56,6 +57,7 @@ async fn present(
     rows: Vec<KeywordRow>,
 ) -> Result<Vec<KeywordOut>, AppError> {
     let ctx = latest_context(state, workspace_id, site_id).await?;
+    let stats = search_numbers(state, workspace_id, site_id).await?;
     Ok(rows
         .into_iter()
         .map(|row| {
@@ -71,18 +73,32 @@ async fn present(
                 Some((url, source)) => (Some(url), Some(source)),
                 None => (None, None),
             };
+            let shown = stats.as_ref().map(|stats| stats.for_keyword(&row.keyword));
             KeywordOut {
                 id: row.id,
                 keyword: row.keyword,
                 target_url: row.target_url,
                 landing_url,
                 landing_source,
-                position: None,
-                clicks: None,
-                impressions: None,
+                position: shown.as_ref().and_then(|s| s.position),
+                clicks: shown.as_ref().map(|s| s.clicks),
+                impressions: shown.as_ref().map(|s| s.impressions),
             }
         })
         .collect())
+}
+
+/// The site's Search Console numbers by query, or `None` when it has none.
+async fn search_numbers(
+    state: &AppState,
+    workspace_id: Uuid,
+    site_id: Uuid,
+) -> Result<Option<SearchNumbers>, AppError> {
+    if !search::has_data(&state.pool, workspace_id, site_id).await? {
+        return Ok(None);
+    }
+    let stats = search::query_stats(&state.pool, workspace_id, site_id).await?;
+    Ok(Some(SearchNumbers::new(stats)))
 }
 
 async fn latest_context(

@@ -6,6 +6,10 @@ use sqlx::PgPool;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use std::collections::hash_map::Entry;
+use std::collections::HashMap;
+
+use super::reach::SiteReach;
 use super::{rank, Status};
 use crate::checks::context::Category;
 use crate::checks::{catalog, TargetKind};
@@ -114,9 +118,18 @@ async fn groups(
     .await
     .map_err(internal)?;
     let mut ranked = Vec::with_capacity(rows.len());
+    let mut reaches: HashMap<Uuid, SiteReach> = HashMap::new();
     for row in rows {
-        let html_pages = latest_html_pages(pool, workspace_id, row.1).await?;
-        ranked.push(to_row(row, html_pages));
+        let site_id = row.1;
+        let html_pages = latest_html_pages(pool, workspace_id, site_id).await?;
+        let site = match reaches.entry(site_id) {
+            Entry::Occupied(known) => known.into_mut(),
+            Entry::Vacant(slot) => {
+                let mut conn = pool.acquire().await.map_err(internal)?;
+                slot.insert(SiteReach::load(&mut conn, workspace_id, site_id).await?)
+            }
+        };
+        ranked.push(to_row(row, html_pages, site));
     }
     Ok(ranked)
 }
@@ -130,14 +143,14 @@ async fn latest_html_pages(
     Ok(crawl.map_or(0, |crawl| i64::from(crawl.html_pages)))
 }
 
-fn to_row(row: GroupRow, html_pages: i64) -> SuggestionRow {
+fn to_row(row: GroupRow, html_pages: i64, site: &SiteReach) -> SuggestionRow {
     let (id, site_id, check_id, first_seen, last_seen, open, done, dismissed, kind) = row;
     let kind = if kind.as_deref() == Some("site") {
         TargetKind::Site
     } else {
         TargetKind::Page
     };
-    let reach = rank::reach(open, html_pages, kind);
+    let reach = site.reach(&check_id, open, html_pages, kind);
     let priority =
         catalog::get(&check_id).map_or(0.0, |def| rank::priority(def.severity, def.effort, reach));
     SuggestionRow {

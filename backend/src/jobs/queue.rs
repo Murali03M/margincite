@@ -64,6 +64,45 @@ pub async fn enqueue_crawl_unless_queued(
     Ok(result.rows_affected() == 1)
 }
 
+/// Queues a job of this kind for one site unless one is already waiting. A job
+/// that is already waiting is pulled forward when this one is due sooner, so
+/// "Sync now" is not held up by tomorrow's scheduled run. Jobs of one kind and
+/// site queue one at a time even when two callers arrive together: the
+/// statement runs under a lock named for the kind and the site. The payload is
+/// `{ workspace_id, site_id }`. Returns whether a new job was queued.
+pub async fn enqueue_site_job_unless_queued(
+    pool: &sqlx::PgPool,
+    kind: &str,
+    workspace_id: Uuid,
+    site_id: Uuid,
+    run_at: OffsetDateTime,
+) -> anyhow::Result<bool> {
+    let payload = serde_json::json!({ "workspace_id": workspace_id, "site_id": site_id });
+    let mut tx = pool.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("{kind}:{site_id}"))
+        .execute(&mut *tx)
+        .await?;
+    let result = sqlx::query(
+        "WITH pulled AS (
+             UPDATE jobs SET run_at = LEAST(run_at, $3)
+             WHERE kind = $1 AND status = 'queued' AND payload->>'site_id' = $2
+             RETURNING id)
+         INSERT INTO jobs (id, kind, payload, status, run_at)
+         SELECT $4, $1, $5, 'queued', $3
+         WHERE NOT EXISTS (SELECT 1 FROM pulled)",
+    )
+    .bind(kind)
+    .bind(site_id.to_string())
+    .bind(run_at)
+    .bind(Uuid::new_v4())
+    .bind(&payload)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(result.rows_affected() == 1)
+}
+
 /// Remembers which crawl a job is running, so a retry of the job reuses it.
 pub async fn attach_crawl(pool: &sqlx::PgPool, id: Uuid, crawl_id: Uuid) -> anyhow::Result<()> {
     sqlx::query("UPDATE jobs SET payload = payload || $2 WHERE id = $1")

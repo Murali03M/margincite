@@ -152,6 +152,7 @@ async fn summary(
     let latest_crawl = crawls::latest_crawl(pool, ws, site_id).await?;
     let finished = crawls::latest_completed(pool, ws, site_id).await?;
     let counts = repo::counts(pool, ws, site_id).await?;
+    let available = availability::load(pool, ws, site_id).await?;
     let everything = ListFilter::default();
     let (rows, _) = repo::list(pool, ws, site_id, everything, 1, i64::MAX / 2).await?;
     let all = present_all(&rows);
@@ -176,7 +177,11 @@ async fn summary(
         html_pages: finished.as_ref().map_or(0, |c| c.html_pages),
         sitemap_found: finished.as_ref().is_some_and(|c| c.sitemap_found),
         llms_txt_found: finished.as_ref().is_some_and(|c| c.llms_txt_found),
-        reach_basis: "pages",
+        reach_basis: if available.search_console {
+            "impressions"
+        } else {
+            "pages"
+        },
     };
     Ok(Json(Envelope::ok(Summary {
         site,

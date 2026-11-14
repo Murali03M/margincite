@@ -1,6 +1,7 @@
 //! Suggestions: findings grouped by check, kept across crawls, ranked.
 
 pub mod rank;
+pub mod reach;
 pub mod reconcile;
 pub mod repo;
 pub mod routes;

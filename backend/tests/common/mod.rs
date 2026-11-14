@@ -2,40 +2,71 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use margincite::config::Config;
+use margincite::integrations::google::GoogleHosts;
 use margincite::{service, AppState};
 use sqlx::PgPool;
 
 pub struct TestApp {
     pub addr: SocketAddr,
     pub client: reqwest::Client,
+    /// Does not follow redirects, so a redirect can be inspected.
+    pub no_redirect: reqwest::Client,
 }
 
+/// The sealing key tests use: 32 bytes of 7, base64.
+#[allow(dead_code)]
+pub const SECRET_KEY: &str = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
+
+/// Settings that turn Google sign-in on.
+#[allow(dead_code)]
+pub const GOOGLE_SETTINGS: &[(&str, &str)] = &[
+    ("MARGINCITE_SECRET_KEY", SECRET_KEY),
+    ("GOOGLE_CLIENT_ID", "test-client-id"),
+    ("GOOGLE_CLIENT_SECRET", "test-client-secret"),
+];
+
+/// The config a test app runs with, plus these extra settings.
+pub fn test_config(extra: &[(&str, &str)]) -> Config {
+    Config::from_env(|key| match key {
+        _ if extra.iter().any(|(name, _)| *name == key) => extra
+            .iter()
+            .find(|(name, _)| *name == key)
+            .map(|(_, value)| value.to_string()),
+        "DATABASE_URL" => Some("postgres://127.0.0.1:5432/margincite_dev".into()),
+        "CRAWLER_CONTACT" => Some("https://example.com/margincite-bot".into()),
+        "DEV_API_TOKENS" => Some("test-token=ada@example.com,other-token=bea@example.com".into()),
+        _ => None,
+    })
+    .expect("test config")
+}
+
+#[allow(dead_code)]
 pub async fn spawn_app(pool: PgPool) -> TestApp {
     spawn_app_with(pool, &[]).await
 }
 
 /// Like `spawn_app`, with extra environment settings.
+#[allow(dead_code)]
 pub async fn spawn_app_with(pool: PgPool, extra: &[(&str, &str)]) -> TestApp {
-    let config = Arc::new(
-        Config::from_env(|key| match key {
-            _ if extra.iter().any(|(name, _)| *name == key) => extra
-                .iter()
-                .find(|(name, _)| *name == key)
-                .map(|(_, value)| value.to_string()),
-            "DATABASE_URL" => Some("postgres://127.0.0.1:5432/margincite_dev".into()),
-            "CRAWLER_CONTACT" => Some("https://example.com/margincite-bot".into()),
-            "DEV_API_TOKENS" => {
-                Some("test-token=ada@example.com,other-token=bea@example.com".into())
-            }
-            _ => None,
-        })
-        .expect("test config"),
-    );
+    spawn(pool, extra, None).await
+}
+
+/// Like `spawn_app_with`, with Google's three hosts replaced.
+#[allow(dead_code)]
+pub async fn spawn_app_google(pool: PgPool, extra: &[(&str, &str)], hosts: GoogleHosts) -> TestApp {
+    spawn(pool, extra, Some(hosts)).await
+}
+
+async fn spawn(pool: PgPool, extra: &[(&str, &str)], hosts: Option<GoogleHosts>) -> TestApp {
+    let config = Arc::new(test_config(extra));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind test server");
     let addr = listener.local_addr().expect("local addr");
-    let state = AppState::new(pool, config);
+    let mut state = AppState::new(pool, config);
+    if let Some(hosts) = hosts {
+        state = state.with_google(hosts);
+    }
     tokio::spawn(async move {
         axum::serve(listener, service(state))
             .await
@@ -44,5 +75,12 @@ pub async fn spawn_app_with(pool: PgPool, extra: &[(&str, &str)]) -> TestApp {
     TestApp {
         addr,
         client: reqwest::Client::builder().build().expect("test client"),
+        no_redirect: reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .expect("test client"),
     }
 }
+
+#[allow(dead_code)]
+pub mod google;

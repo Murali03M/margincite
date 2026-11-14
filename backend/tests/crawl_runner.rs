@@ -538,3 +538,37 @@ async fn a_crawl_stops_at_its_time_limit_and_keeps_its_pages(pool: PgPool) {
         .unwrap();
     assert_eq!(pages.len() as i32, crawl.pages_crawled);
 }
+
+async fn google_jobs(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE kind = 'google_sync' AND status = 'queued'")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn a_completed_crawl_queues_a_search_console_sync_for_a_connected_site(pool: PgPool) {
+    let server = MockServer::start().await;
+    mount_page(&server, "/", "home").await;
+    let (workspace_id, site_id) = begin(&pool, &server, 500).await;
+    let deps = deps(pool.clone(), no_render());
+    // Not connected: nothing queued.
+    crawl(&deps, workspace_id, site_id).await;
+    assert_eq!(google_jobs(&pool).await, 0);
+    sqlx::query(
+        "INSERT INTO google_connections (site_id, workspace_id, refresh_token_sealed, property, status)
+         VALUES ($1, $2, 'sealed', 'sc-domain:example.com', 'connected')",
+    )
+    .bind(site_id)
+    .bind(workspace_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    crawl(&deps, workspace_id, site_id).await;
+    crawl(&deps, workspace_id, site_id).await;
+    assert_eq!(
+        google_jobs(&pool).await,
+        1,
+        "one queued however many crawls finish"
+    );
+}

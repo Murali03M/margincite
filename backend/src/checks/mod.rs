@@ -6,6 +6,7 @@ pub mod catalog;
 pub mod content;
 pub mod context;
 pub mod keywords;
+pub mod search;
 pub mod store;
 pub mod technical;
 
@@ -18,6 +19,7 @@ pub fn run_all(ctx: &CrawlContext) -> Vec<Finding> {
         ai::run(ctx),
         content::run(ctx),
         keywords::run(ctx),
+        search::run(ctx),
     ]
     .concat();
     findings.sort_by(|a, b| (a.check_id, &a.target).cmp(&(b.check_id, &b.target)));

@@ -11,3 +11,21 @@ Created in [T3 Code](https://t3.codes).
 - `landing/` is the public landing page. See `landing/README.md`.
 
 To run the backend and the web app together, copy `backend/.env.example` to `backend/.env`, then run `scripts/dev.sh`. Open http://localhost:5174 and sign in with the token from `DEV_API_TOKENS`.
+
+### Google Search Console (optional)
+
+Connecting Search Console adds organic traffic, keyword positions, Visibility and three more checks. Without it everything else works and those numbers say how to get them. Each site connects on its own, from its Connections screen.
+
+1. Generate the key that encrypts stored tokens and put it in `backend/.env`: `MARGINCITE_SECRET_KEY=$(openssl rand -base64 32)`.
+2. In the [Google Cloud console](https://console.cloud.google.com/), create a project (or pick one).
+3. Open **APIs & Services > Library**, find **Google Search Console API** and click **Enable**.
+4. Open **APIs & Services > OAuth consent screen** (Google Auth platform). Choose **External**, fill in the app name and your email, and add the scope `https://www.googleapis.com/auth/webmasters.readonly`.
+5. While the app is in **Testing**, add your own Google account under **Test users**. Only test users can sign in.
+6. Open **Credentials > Create credentials > OAuth client ID**. Choose the type **Web application**.
+7. Under **Authorized redirect URIs** add exactly `http://localhost:5174/api/v1/oauth/google/callback`. It is `PUBLIC_BASE_URL` plus `/api/v1/oauth/google/callback`; change `PUBLIC_BASE_URL` if the app lives elsewhere, and register that address instead.
+8. Copy the client ID and client secret into `backend/.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, then restart the backend.
+9. In the app, open a site's Connections screen, choose **Connect Google Search Console**, approve access and pick the property. The first sync starts at once and then runs daily and after every crawl.
+
+Google limits refresh tokens for apps whose consent screen is in **Testing** to about 7 days. When one expires the connection shows **needs reconnecting**; connect again and the property is kept. Moving the consent screen to **In production** avoids the weekly reconnect.
+
+The client ID and secret and the encrypted token never leave the server: no endpoint returns them and they are not logged.

@@ -4,6 +4,7 @@ use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::rank;
+use super::reach::SiteReach;
 use crate::checks::{availability, catalog, TargetKind};
 use crate::error::AppError;
 
@@ -115,7 +116,8 @@ async fn resolve_missing(
            AND (i.target_kind = 'site' OR EXISTS (
                SELECT 1 FROM pages p
                WHERE p.crawl_id = $3 AND p.workspace_id = $1
-                 AND p.url = CASE WHEN s.check_id LIKE 'keyword\\_%' THEN i.evidence->>'url' ELSE i.target END
+                 AND p.url = CASE WHEN s.check_id LIKE 'keyword\\_%' OR s.check_id = 'search_striking_distance'
+                                 THEN i.evidence->>'url' ELSE i.target END
                  AND p.fetch_error IS NULL AND p.status_code < 400))",
     )
     .bind(workspace_id)
@@ -154,6 +156,7 @@ async fn store_score(
     .fetch_all(&mut **tx)
     .await
     .map_err(internal)?;
+    let reach = SiteReach::load(tx, workspace_id, site_id).await?;
     let weights: Vec<(u8, f64)> = open
         .iter()
         .filter_map(|(check_id, count, kind)| {
@@ -163,7 +166,10 @@ async fn store_score(
             } else {
                 TargetKind::Page
             };
-            Some((def.severity, rank::reach(*count, html_pages, kind)))
+            Some((
+                def.severity,
+                reach.reach(check_id, *count, html_pages, kind),
+            ))
         })
         .collect();
     let score = rank::score(&weights, catalog::severity_total(available), html_pages);

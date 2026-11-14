@@ -465,6 +465,14 @@ async fn finish_now(
     repo::finish(&deps.pool, workspace_id, crawl_id, &analysed).await?;
     if let Ok(crawl) = repo::get_crawl(&deps.pool, workspace_id, crawl_id).await {
         schedule_next(&deps.pool, workspace_id, crawl.site_id).await?;
+        if done.status == "completed" {
+            crate::integrations::google::sync::enqueue_after_crawl(
+                &deps.pool,
+                workspace_id,
+                crawl.site_id,
+            )
+            .await;
+        }
         repo::trim_old_text(&deps.pool, workspace_id, crawl.site_id).await?;
     }
     Ok(())

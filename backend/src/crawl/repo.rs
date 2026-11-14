@@ -587,7 +587,8 @@ pub async fn load_context(
         sitemap_found,
         pages: rows.into_iter().map(page_view).collect(),
         keywords: keywords::targets(pool, workspace_id, site_id).await?,
-        search: None,
+        search: crate::integrations::google::search::load_search_data(pool, workspace_id, site_id)
+            .await?,
     })
 }
 

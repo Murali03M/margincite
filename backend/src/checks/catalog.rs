@@ -317,7 +317,26 @@ static CHECKS: &[CheckDef] = &[
         "Search Console shows two or more of your pages each getting a real share of the searches for one keyword, so they split the audience between them.",
         "Pick the page that should answer the keyword. Merge the others into it, or rewrite them to target different searches.",
     ), SEARCH_KEYWORDS),
+    needing(def(
+        "search_low_ctr", T, 2, 1,
+        "Pages that get few clicks for where they rank",
+        "These pages show up in Google Search but fewer than half as many people click them as usually do at their position, so the title or description may not be doing its job.",
+        "Rewrite the title and description to say plainly what the page offers and why to click.",
+    ), SEARCH),
+    needing(def(
+        "search_striking_distance", T, 2, 2,
+        "Searches where a page ranks just off the first page",
+        "These pages average between position 5 and 20 for a search that shows them often, close enough that a better answer could move them up.",
+        "Improve the page for that search: answer it more fully, use its words in the title and headings, and link to the page from related pages.",
+    ), SEARCH),
+    needing(def(
+        "search_no_impressions", T, 1, 2,
+        "Pages with no Google search impressions in 28 days",
+        "Search Console reports no impressions for these sitemap pages in the last 28 days. This is an approximation: new pages and very specific pages may simply not have been shown yet.",
+        "Check the page is linked from other pages, is not blocked, and answers a question people search for. Merge or remove it if it does not.",
+    ), SEARCH),
 ];
 
 const KEYWORDS: &[Need] = &[Need::Keywords];
+const SEARCH: &[Need] = &[Need::SearchConsole];
 const SEARCH_KEYWORDS: &[Need] = &[Need::Keywords, Need::SearchConsole];

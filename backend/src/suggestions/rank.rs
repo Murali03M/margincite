@@ -1,5 +1,7 @@
 //! Ranking and the site score. Plain arithmetic, no I/O.
 
+use std::collections::{HashMap, HashSet};
+
 use crate::checks::{catalog, TargetKind};
 
 /// Severity times reach, divided by effort.
@@ -17,6 +19,23 @@ pub fn reach(open_items: i64, html_pages: i64, kind: TargetKind) -> f64 {
         return 0.0;
     }
     (open_items as f64 / html_pages as f64).min(1.0)
+}
+
+/// The share of the site's search impressions that land on these pages, from
+/// 0.0 to 1.0. Each page counts once however many items point at it. `None`
+/// when the site has no impressions to share out, so callers fall back to
+/// the share of pages.
+pub fn impression_reach<'a>(
+    open_pages: impl IntoIterator<Item = &'a str>,
+    by_page: &HashMap<String, i64>,
+) -> Option<f64> {
+    let total: i64 = by_page.values().sum();
+    if total <= 0 {
+        return None;
+    }
+    let distinct: HashSet<&str> = open_pages.into_iter().collect();
+    let landing: i64 = distinct.iter().filter_map(|page| by_page.get(*page)).sum();
+    Some((landing as f64 / total as f64).clamp(0.0, 1.0))
 }
 
 /// 100 minus the weight of everything still open, or `None` when the crawl
@@ -56,6 +75,26 @@ mod tests {
         assert_eq!(reach(1, 4, TargetKind::Page), 0.25);
         assert_eq!(reach(1, 0, TargetKind::Site), 1.0);
         assert_eq!(reach(0, 5, TargetKind::Site), 0.0);
+    }
+
+    fn impressions(pairs: &[(&str, i64)]) -> HashMap<String, i64> {
+        pairs.iter().map(|(p, n)| (p.to_string(), *n)).collect()
+    }
+
+    #[test]
+    fn impression_reach_is_the_share_of_impressions_on_the_open_pages() {
+        let by_page = impressions(&[("/a", 600), ("/b", 300), ("/c", 100)]);
+        assert_eq!(impression_reach(["/a"], &by_page), Some(0.6));
+        assert_eq!(impression_reach(["/b", "/c"], &by_page), Some(0.4));
+        assert_eq!(impression_reach(["/a", "/a", "/a"], &by_page), Some(0.6));
+        assert_eq!(impression_reach(["/unseen"], &by_page), Some(0.0));
+        assert_eq!(impression_reach([], &by_page), Some(0.0));
+    }
+
+    #[test]
+    fn impression_reach_is_none_without_impressions() {
+        assert_eq!(impression_reach(["/a"], &HashMap::new()), None);
+        assert_eq!(impression_reach(["/a"], &impressions(&[("/a", 0)])), None);
     }
 
     #[test]

@@ -12,6 +12,7 @@ mod http;
 pub mod integrations;
 pub mod jobs;
 pub mod keywords;
+pub mod metrics;
 pub mod secrets;
 pub mod sites;
 pub mod suggestions;
@@ -19,11 +20,14 @@ pub mod workspaces;
 
 use auth::{Authenticator, DevTokenAuthenticator};
 use config::Config;
+use integrations::google::{GoogleClient, GoogleHosts};
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
     pub config: Arc<Config>,
+    /// Talks to Google. Tests swap in one that points at a mock.
+    pub google: Arc<GoogleClient>,
     pub(crate) auth: Arc<dyn Authenticator>,
     /// Counts every request by the caller's address.
     pub(crate) limiter: Arc<http::RateLimiter>,
@@ -40,10 +44,19 @@ impl AppState {
         Self {
             pool,
             config,
+            google: Arc::new(GoogleClient::new(GoogleHosts::production())),
             auth,
             limiter: Arc::new(http::RateLimiter::new(120)),
             workspace_limiter: Arc::new(http::RateLimiter::new(120)),
         }
+    }
+}
+
+impl AppState {
+    /// The same state talking to different Google hosts. For tests.
+    pub fn with_google(mut self, hosts: GoogleHosts) -> Self {
+        self.google = Arc::new(GoogleClient::new(hosts));
+        self
     }
 }
 

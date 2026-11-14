@@ -9,7 +9,7 @@ Every response is one envelope:
 ```
 
 - `meta` is `{ "total", "page", "limit" }` on paged lists and `null` otherwise.
-- Errors are `{ "success": false, "data": null, "error": "plain message", "meta": null }` with status 401, 404, 409, 422 or 429.
+- Errors are `{ "success": false, "data": null, "error": "plain message", "meta": null }` with status 401, 404, 409, 422, 429 or 502 (an outside service such as Google could not be reached).
 - Times are RFC 3339 strings.
 - Paging: `page` starts at 1, `limit` defaults to 20 and is capped at 100.
 - A resource in another workspace is 404.
@@ -82,10 +82,10 @@ Endpoints:
     counts: { open, done, dismissed },
     by_category: [{ category, open }],          // always three entries
     top: SuggestionOut[],                        // up to 5, only those with open > 0
-    info: { pages_crawled, html_pages, sitemap_found, llms_txt_found, reach_basis: "pages" } }
+    info: { pages_crawled, html_pages, sitemap_found, llms_txt_found, reach_basis: "pages" | "impressions" } }
   ```
 
-  `score` and `info` come from the latest completed crawl. `latest_crawl` is the newest crawl of any status, so it can be running while a score from the previous crawl is shown.
+  `score` and `info` come from the latest completed crawl. `reach_basis` is `"impressions"` once the site has Search Console data: a page-level suggestion's reach, and so its priority and its weight in the score, is then the share of the site's search impressions that land on its open pages instead of the share of pages (falling back to pages when there are no impressions). Site-level suggestions always reach the whole site. `latest_crawl` is the newest crawl of any status, so it can be running while a score from the previous crawl is shown.
 
 - `GET /sites/{id}/suggestions?status=&category=&page=&limit=` → paged `SuggestionOut[]`, ranked.
   - `status`: `open` (default, at least one open item), `done` (no open items), `dismissed` (at least one dismissed item), `all`.
@@ -141,3 +141,49 @@ Changing keywords does not re-run checks. The next crawl does.
   ```
 
   `crawl_id` is the latest completed crawl. A check is `not_run`, with a plain `reason`, when the site lacks what it needs (target keywords, Search Console data, an AI visibility run) or has no completed crawl yet. Otherwise it is `failed` when it has open items (`open` counts them) and `passed` when it has none. A dismissed item is not open. `not_run` checks have `open` 0 and are left out of the site's score.
+
+## Google Search Console
+
+Needs `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `MARGINCITE_SECRET_KEY` on the server. The refresh token is stored encrypted and is never returned. Search Console data is final about three days late, so every window ends three days ago.
+
+`Connection = { status: "not_connected" | "choose_property" | "connected" | "needs_reconnecting", property: string | null, synced_at: string | null, error: string | null }`
+
+`error` is a plain sentence ("Google no longer accepts this connection. Connect Google Search Console again.") or `null`. A site "has Search Console data" when its connection is `connected` and at least one row has synced; the checks list, the checks that read the data, the score and the metrics all use that one test.
+
+- `GET /sites/{id}/integrations/google` → `Connection`
+- `POST /sites/{id}/integrations/google/start` → `{ auth_url }`. Send the browser there. 422 when Google or `MARGINCITE_SECRET_KEY` is not set up on the server. The sign-in must come back within 10 minutes and works once.
+- `GET /oauth/google/callback?code&state` has no bearer token: it is Google sending the browser back. It always answers 302 to `{PUBLIC_BASE_URL}/sites/{site_id}/connections?google=connected`, or `?google=error&reason=<code>`. When the state is unknown, already used or does not match a site, the site is not known and the redirect goes to `{PUBLIC_BASE_URL}/?google=error&reason=invalid_state`. The address is built from `PUBLIC_BASE_URL` and a site id from the server's own table, never from a request parameter. Reason codes: `invalid_state`, `expired`, `denied`, `missing_code`, `token_rejected`, `no_refresh_token`, `google_unavailable`, `not_configured`, `server_error`. Nothing is stored on an error. Connecting again on a site that already had a property keeps it and starts a sync.
+- `GET /sites/{id}/integrations/google/properties` → `[{ property, permission }]`: the Search Console properties the person can read (unverified ones are left out), with ones that look like this site first. 422 when not connected or when Google no longer accepts the token (the connection becomes `needs_reconnecting`), 502 when Google cannot be reached.
+- `PUT /sites/{id}/integrations/google` with `{ "property": string }` → `Connection`. The property must be one of the listed ones (else 422). Choosing a different property than before drops the old rows. Starts a sync.
+- `POST /sites/{id}/integrations/google/sync` → 202 `Connection`. 422 unless `connected` with a property. At most one sync waits per site; asking again moves a waiting one to now.
+- `DELETE /sites/{id}/integrations/google` → `Connection` (always `not_connected`). Deletes the token and every synced row, and re-runs the checks on the latest crawl.
+
+A sync runs as a `google_sync` job: a crawl finishing, a property being chosen, "Sync now" and a daily schedule each queue one. It reads query and page rows for 28 days (up to 25,000 rows), daily totals for 90 days, and the 28 days before for comparison, replaces the stored data in one transaction, then re-runs the checks on the latest completed crawl. Google answering 429, 5xx or something unexpected fails the job and the queue retries it (3 attempts). A refused token (`invalid_grant`) or a 401, 403 or 404 from the API marks the connection `needs_reconnecting`; rows already synced are kept but the numbers are hidden.
+
+- `GET /sites/{id}/search/queries?page&limit&sort=clicks|impressions|position` → paged `[{ query, clicks, impressions, ctr, position, top_page }]`, one row per query over the last 28 days. `ctr` is 0 to 1. `position` is averaged by impressions, and `sort=position` puts the best (lowest) first. `top_page` is the page that showed most for that query. Empty when not connected. A bad `sort` is 422.
+- `GET /sites/{id}/search/pages?page&limit` → paged `[{ url, clicks, impressions, ctr, position }]`, most impressions first.
+
+New checks (they are `not_run` without Search Console data): `search_low_ctr`, `search_striking_distance`, `search_no_impressions`. `keyword_cannibalization` also reads the data. Page addresses are matched after the crawler's URL normalisation.
+
+## Metrics
+
+- `GET /sites/{id}/metrics` →
+
+  ```
+  { site_health: { score: int | null, previous: int | null, history: [{ at, score }], reason: string | null },
+    ai_visibility: { percent, mentions, citations: number | null, answers: int, last_run_at: string | null,
+                     engines: [{ engine, percent, mentions, answers }], reason: string | null },
+    visibility: { percent: number | null, in_top_10: int | null, keywords: int, reason: string | null },
+    organic: { clicks, impressions, keywords: int | null, avg_position: number | null,
+               clicks_previous, keywords_previous: int | null,
+               daily: [{ date, clicks, impressions }], source: "search_console", reason: string | null },
+    backlinks: { total, linked_pages: int | null, top_pages: [{ url, count }], source: "bing",
+                 synced_at: string | null, reason: string | null } }
+  ```
+
+  Every block is computed on its own. A number that cannot be shown is `null` with a plain `reason`; a block whose query fails is `null` with `"Could not load this number right now."` and the others are unaffected.
+
+  - `site_health`: `score` is the latest completed crawl's score, `previous` the next older scored crawl's, `history` the last 12 completed crawls that have a score, oldest first (`at` is when the crawl finished).
+  - `organic`: from Search Console, last 28 days against the 28 before. `clicks` and `impressions` are the sum of the daily series over the 28 days ending on its latest day. `keywords` is the distinct queries with impressions and `avg_position` is averaged by impressions. `daily` is up to 90 days, oldest first, `date` as `YYYY-MM-DD`. The previous values come from the same daily series. Hidden (anonymised) queries are in the daily totals but not in `keywords` or `avg_position`.
+  - `visibility`: the share of the site's target keywords whose average position (over every page, weighted by impressions) is 10 or better, rounded to one decimal. `keywords` is how many target keywords there are. A keyword Search Console never showed counts as not in the top ten.
+  - `ai_visibility` and `backlinks` are always `null` with their reasons until those integrations are added ("Run an AI visibility check to see this.", "Connect Bing Webmaster Tools to see backlinks.").

@@ -96,19 +96,66 @@ pub struct KeywordTarget {
     pub target_url: Option<String>,
 }
 
-/// One search query and one page that Search Console showed for it.
+/// One search query and one page that Search Console showed for it, over the
+/// last 28 days. `page` is stored in `crawl::urls::normalize` form, the same
+/// form crawled pages use.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QueryPage {
     pub query: String,
     pub page: String,
     pub clicks: i64,
     pub impressions: i64,
+    pub ctr: f64,
+    /// Average position over the impressions in this row (1 is the top).
+    pub position: f64,
+}
+
+/// What Search Console knows about one page, summed over its query rows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PageStats {
+    pub clicks: i64,
+    pub impressions: i64,
+    /// Click-through rate, 0.0 when there were no impressions.
+    pub ctr: f64,
+    /// Average position weighted by impressions.
+    pub position: f64,
 }
 
 /// What Search Console knows about the site, bounded by the sync's row limit.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SearchData {
     pub rows: Vec<QueryPage>,
+}
+
+impl SearchData {
+    /// Per-page totals, keyed by page address.
+    pub fn pages(&self) -> std::collections::HashMap<&str, PageStats> {
+        let mut sums: std::collections::HashMap<&str, (i64, i64, f64)> = Default::default();
+        for row in &self.rows {
+            let entry = sums.entry(row.page.as_str()).or_default();
+            entry.0 += row.clicks;
+            entry.1 += row.impressions;
+            entry.2 += row.position * row.impressions as f64;
+        }
+        sums.into_iter()
+            .map(|(page, (clicks, impressions, weighted))| {
+                let impressions_f = impressions.max(1) as f64;
+                (
+                    page,
+                    PageStats {
+                        clicks,
+                        impressions,
+                        ctr: if impressions > 0 {
+                            clicks as f64 / impressions as f64
+                        } else {
+                            0.0
+                        },
+                        position: weighted / impressions_f,
+                    },
+                )
+            })
+            .collect()
+    }
 }
 
 /// Everything a crawl found, loaded once and read by every check.

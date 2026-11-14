@@ -4,6 +4,7 @@ use margincite::config::Config;
 use margincite::crawl::client::{CrawlClient, Network};
 use margincite::crawl::render::{ChromeRenderer, NoRenderer, Renderer};
 use margincite::crawl::runner::{CrawlDeps, CrawlJob, CrawlSettings};
+use margincite::integrations::google::sync::GoogleSyncJob;
 use margincite::jobs::worker::{self, JobHandler};
 use margincite::{service, AppState};
 use tokio_util::sync::CancellationToken;
@@ -93,6 +94,13 @@ async fn run_worker(state: AppState, shutdown: CancellationToken) {
         renderer,
         settings: CrawlSettings::default(),
     };
-    let handlers: Vec<Arc<dyn JobHandler>> = vec![Arc::new(CrawlJob { deps })];
+    let handlers: Vec<Arc<dyn JobHandler>> = vec![
+        Arc::new(CrawlJob { deps }),
+        Arc::new(GoogleSyncJob::new(
+            state.pool.clone(),
+            state.config.clone(),
+            state.google.clone(),
+        )),
+    ];
     worker::run(state.pool, handlers, shutdown).await;
 }

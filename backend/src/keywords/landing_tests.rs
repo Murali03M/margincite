@@ -26,6 +26,8 @@ fn search(rows: &[(&str, &str, i64)]) -> SearchData {
                 page: page.to_string(),
                 clicks: 0,
                 impressions: *impressions,
+                ctr: 0.0,
+                position: 3.0,
             })
             .collect(),
     }
