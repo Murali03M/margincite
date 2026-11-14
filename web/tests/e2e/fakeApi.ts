@@ -1,4 +1,6 @@
 import type { Page, Route } from "@playwright/test";
+import { envelope, failure } from "./envelope";
+import { makeSiteRoutes } from "./fakeSite";
 
 export const TOKEN = "dev-token";
 
@@ -60,24 +62,13 @@ const PAGE = {
 	needed_javascript: false,
 };
 
-const envelope = (data: unknown, meta: unknown = null, status = 200) => ({
-	status,
-	contentType: "application/json",
-	body: JSON.stringify({ success: true, data, error: null, meta }),
-});
-
-const failure = (status: number, error: string) => ({
-	status,
-	contentType: "application/json",
-	body: JSON.stringify({ success: false, data: null, error, meta: null }),
-});
-
 /**
  * Answers the API with Playwright routes, because the real backend correctly refuses to crawl a
  * local test site. The crawl reports 3, then 9, then 24 pages and ends; items remember their status.
  */
 export async function fakeApi(page: Page): Promise<FakeApi> {
 	const state: FakeApi = { down: false, expired: false, siteAdded: false };
+	const siteRoutes = makeSiteRoutes();
 	let polls = 0;
 	let items: Item[] = [
 		{ target: LONG, status: "open" },
@@ -179,6 +170,8 @@ export async function fakeApi(page: Page): Promise<FakeApi> {
 		if (path === "/pages/p1/findings") {
 			return route.fulfill(envelope([{ check_id: "title_missing", category: "technical", severity: 3, title: "This page has no title", evidence: { title_length: 0 } }]));
 		}
+		const more = siteRoutes(path, method, request.postData() ? (request.postDataJSON() as Record<string, unknown>) : {});
+		if (more) return route.fulfill(more);
 		return route.fulfill(failure(404, "Not found."));
 	}
 

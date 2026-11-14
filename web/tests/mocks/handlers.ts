@@ -1,4 +1,5 @@
 import { http, HttpResponse } from "msw";
+import { metrics } from "./fixtures";
 
 export const GOOD_TOKEN = "good-token";
 
@@ -23,4 +24,6 @@ export const defaultHandlers = [
 			? ok(me)
 			: fail(401, "Token not recognised"),
 	),
+	// Every site page and card reads the metrics; a test that cares overrides this.
+	http.get("/api/v1/sites/:id/metrics", () => ok(metrics())),
 ];

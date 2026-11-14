@@ -5,7 +5,7 @@ import { Route, Routes } from "react-router-dom";
 import { AddSitePage } from "../../src/sites/AddSitePage";
 import { server } from "../mocks/server";
 import { fail, ok } from "../mocks/handlers";
-import { site, summary } from "../mocks/fixtures";
+import { emptyMetrics, site, summary } from "../mocks/fixtures";
 import { renderApp, renderAt } from "../render";
 import { setToken } from "../../src/auth/session";
 
@@ -28,17 +28,25 @@ function mockSites() {
 	);
 }
 
-test("the_sites_list_shows_each_site_with_its_score_and_counts", async () => {
+test("the_sites_list_shows_a_project_card_for_each_site", async () => {
 	mockSites();
+	server.use(
+		http.get("/api/v1/sites/s2/metrics", () => ok(emptyMetrics())),
+	);
 	renderApp("/");
-	const first = (await screen.findByRole("link", { name: "example.com" })).closest("tr") as HTMLElement;
+	const first = (await screen.findByRole("link", { name: "example.com" })).closest("article") as HTMLElement;
 	expect(screen.getByRole("link", { name: "example.com" })).toHaveAttribute("href", "/sites/s1");
-	expect(await within(first).findByText("72 / 100")).toBeInTheDocument();
-	expect(within(first).getByText("7")).toBeInTheDocument();
+	expect(await within(first).findByText("7 open suggestions")).toBeInTheDocument();
 	expect(within(first).getByText("Finished")).toBeInTheDocument();
-	const second = screen.getByRole("link", { name: "shop.test" }).closest("tr") as HTMLElement;
-	expect(await within(second).findByText("No score yet")).toBeInTheDocument();
+	const card = await within(first).findByRole("list", { name: "Project card, example.com" });
+	expect(within(card).getAllByRole("listitem")).toHaveLength(7);
+	expect(within(card).getByText("72")).toBeInTheDocument();
+
+	const second = screen.getByRole("link", { name: "shop.test" }).closest("article") as HTMLElement;
+	expect(await within(second).findByText("0 open suggestions")).toBeInTheDocument();
 	expect(within(second).getByText("Not crawled yet")).toBeInTheDocument();
+	const empty = await within(second).findByRole("list", { name: "Project card, shop.test" });
+	expect(within(empty).getAllByText("n/a")).toHaveLength(7);
 });
 
 test("an_empty_account_is_invited_to_add_a_site", async () => {

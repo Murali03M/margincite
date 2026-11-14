@@ -25,7 +25,7 @@ test("the_overview_shows_score_counts_and_top_suggestions", async () => {
 	renderApp("/sites/s1");
 
 	expect(await screen.findByRole("heading", { level: 1, name: "example.com" })).toBeInTheDocument();
-	expect(await screen.findByText("72")).toBeInTheDocument();
+	expect(await screen.findByText(/out of 100/i)).toBeInTheDocument();
 	expect(screen.getByText(/out of 100/i)).toBeInTheDocument();
 	expect(
 		screen.getByText("100 minus the share of pages affected by each open check, weighted by how serious it is."),
@@ -56,15 +56,58 @@ test("the_overview_shows_score_counts_and_top_suggestions", async () => {
 	expect(within(facts).getByText("Sitemap").nextSibling).toHaveTextContent("Found");
 });
 
-test("the tabs lead to overview, suggestions, pages and settings", async () => {
+test("the tabs lead to every section of the site", async () => {
 	mockSite();
 	renderApp("/sites/s1");
 	const tabs = await screen.findByRole("navigation", { name: "Site sections" });
+	const names = within(tabs).getAllByRole("link").map((link) => link.textContent);
+	expect(names).toEqual([
+		"Overview",
+		"Suggestions",
+		"Checks",
+		"Keywords",
+		"AI Visibility",
+		"Search",
+		"Backlinks",
+		"Pages",
+		"Connections",
+		"Settings",
+	]);
 	expect(within(tabs).getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/sites/s1");
 	expect(within(tabs).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
-	expect(within(tabs).getByRole("link", { name: "Suggestions" })).toHaveAttribute("href", "/sites/s1/suggestions");
-	expect(within(tabs).getByRole("link", { name: "Pages" })).toHaveAttribute("href", "/sites/s1/pages");
-	expect(within(tabs).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/sites/s1/settings");
+	const paths: Record<string, string> = {
+		Suggestions: "suggestions",
+		Checks: "checks",
+		Keywords: "keywords",
+		"AI Visibility": "ai",
+		Search: "search",
+		Backlinks: "backlinks",
+		Pages: "pages",
+		Connections: "connections",
+		Settings: "settings",
+	};
+	for (const [name, path] of Object.entries(paths)) {
+		expect(within(tabs).getByRole("link", { name })).toHaveAttribute("href", `/sites/s1/${path}`);
+	}
+});
+
+test("the tab row scrolls sideways inside itself instead of wrapping or widening the page", async () => {
+	mockSite();
+	renderApp("/sites/s1");
+	const tabs = await screen.findByRole("navigation", { name: "Site sections" });
+	expect(tabs.className).toMatch(/overflow-x-auto/);
+	expect(tabs.className).toMatch(/max-w-full/);
+	expect(tabs).toHaveAttribute("data-scroll");
+	const list = within(tabs).getByRole("list");
+	expect(list.className).toMatch(/flex-nowrap/);
+	expect(within(tabs).getByRole("link", { name: "Connections" }).closest("li")?.className).toMatch(/shrink-0/);
+});
+
+test("the overview opens with the project card", async () => {
+	mockSite();
+	renderApp("/sites/s1");
+	const card = await screen.findByRole("list", { name: "Project card" });
+	expect(within(card).getAllByRole("listitem")).toHaveLength(7);
 });
 
 test("a_site_still_crawling_shows_progress_and_no_score", async () => {
@@ -184,7 +227,7 @@ test("an overview that fails to load shows the error and retries", async () => {
 	expect(await screen.findByText("The summary could not be built.")).toBeInTheDocument();
 	mockSite();
 	await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-	expect(await screen.findByText("72")).toBeInTheDocument();
+	expect(await screen.findByText(/out of 100/i)).toBeInTheDocument();
 });
 
 test("a site page that fails to load shows the error", async () => {

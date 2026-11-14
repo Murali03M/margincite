@@ -9,6 +9,7 @@ import { categoryLabel, effortLabel, severityLabel } from "../ui/labels";
 import { ErrorState, Loading } from "../ui/States";
 import { StatusTag } from "../ui/StatusTag";
 import { Table, type Column } from "../ui/Table";
+import { MetricCards } from "../metrics/MetricCards";
 import { CrawlStatus } from "./CrawlStatus";
 import { endedSentence } from "./crawlText";
 
@@ -242,7 +243,9 @@ export function SiteOverview() {
 	const data = summary.data;
 
 	return (
-		<div className="grid gap-6 lg:grid-cols-[5fr_7fr] lg:gap-8 items-start">
+		<div className="grid gap-6">
+			<MetricCards siteId={id} />
+			<div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr] lg:gap-8">
 			{/* Left Column: Health Score & Crawl Details */}
 			<div className="grid content-start gap-6">
 				<div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs flex flex-col gap-6">
@@ -309,6 +312,7 @@ export function SiteOverview() {
 					</div>
 					<TopSuggestions siteId={id} summary={data} />
 				</div>
+			</div>
 			</div>
 		</div>
 	);

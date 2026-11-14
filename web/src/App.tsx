@@ -3,8 +3,15 @@ import { RequireSession } from "./auth/RequireSession";
 import { Shell } from "./ui/Shell";
 import { NotFound } from "./ui/NotFound";
 import { AddSitePage } from "./sites/AddSitePage";
+import { AiPage } from "./ai/AiPage";
+import { AnswerPage } from "./ai/AnswerPage";
+import { BacklinksPage } from "./backlinks/BacklinksPage";
+import { ChecksPage } from "./checks/ChecksPage";
+import { ConnectionsPage } from "./connections/ConnectionsPage";
+import { KeywordsPage } from "./keywords/KeywordsPage";
 import { PageDetail } from "./pages/PageDetail";
 import { PagesPage } from "./pages/PagesPage";
+import { SearchPage } from "./search/SearchPage";
 import { SettingsPage } from "./sites/SettingsPage";
 import { SuggestionPage } from "./suggestions/SuggestionPage";
 import { SuggestionsPage } from "./suggestions/SuggestionsPage";
@@ -23,6 +30,13 @@ export function App() {
 					<Route path="/sites/:id" element={<SitePage />}>
 						<Route index element={<SiteOverview />} />
 						<Route path="suggestions" element={<SuggestionsPage />} />
+						<Route path="checks" element={<ChecksPage />} />
+						<Route path="keywords" element={<KeywordsPage />} />
+						<Route path="search" element={<SearchPage />} />
+						<Route path="backlinks" element={<BacklinksPage />} />
+						<Route path="connections" element={<ConnectionsPage />} />
+						<Route path="ai" element={<AiPage />} />
+						<Route path="ai/answers/:answerId" element={<AnswerPage />} />
 						<Route path="pages" element={<PagesPage />} />
 						<Route path="settings" element={<SettingsPage />} />
 					</Route>

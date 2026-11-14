@@ -3,46 +3,9 @@ import { ApiError, errorMessage } from "../api/client";
 import { useSite } from "../api/hooks";
 import { NotFound } from "../ui/NotFound";
 import { ErrorState, Loading } from "../ui/States";
+import { TABS } from "./tabs";
 
-const TABS = [
-	{
-		to: "",
-		label: "Overview",
-		icon: (
-			<svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0" aria-hidden>
-				<path d="M2 10a8 8 0 0 1 8-8v8h8a8 8 0 1 1-16 0Z" />
-				<path d="M12 2.252A8.014 8.014 0 0 1 17.748 8H12V2.252Z" />
-			</svg>
-		),
-	},
-	{
-		to: "suggestions",
-		label: "Suggestions",
-		icon: (
-			<svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0" aria-hidden>
-				<path fillRule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clipRule="evenodd" />
-			</svg>
-		),
-	},
-	{
-		to: "pages",
-		label: "Pages",
-		icon: (
-			<svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0" aria-hidden>
-				<path d="M3 3.5A1.5 1.5 0 0 1 4.5 2h6.879a1.5 1.5 0 0 1 1.06.44l4.122 4.12A1.5 1.5 0 0 1 17 7.622V16.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 16.5v-13Z" />
-			</svg>
-		),
-	},
-	{
-		to: "settings",
-		label: "Settings",
-		icon: (
-			<svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 shrink-0" aria-hidden>
-				<path fillRule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 0 1-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 0 1 .947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 0 1 2.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 0 1 2.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 0 1 .947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 0 1-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 0 1-2.287-.947ZM10 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" clipRule="evenodd" />
-			</svg>
-		),
-	},
-] as const;
+
 
 /**
  * The frame of one site: its name, the tabs, and the tab's screen in the Outlet.
@@ -61,8 +24,8 @@ export function SitePage() {
 	const externalUrl = site.data.root_url || `https://${host}`;
 
 	return (
-		<div className="grid gap-8">
-			<div className="flex flex-col gap-5 border-b border-slate-200/80 pb-6 sm:flex-row sm:items-center sm:justify-between">
+		<div className="grid grid-cols-[minmax(0,1fr)] gap-8">
+			<div className="flex flex-col gap-5 border-b border-slate-200/80 pb-6">
 				<div className="flex items-center gap-3">
 					<div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-50 to-violet-100 text-indigo-600 ring-1 ring-indigo-200/50 shadow-xs">
 						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6" aria-hidden>
@@ -93,14 +56,18 @@ export function SitePage() {
 						<p className="text-xs text-slate-500 font-medium mt-0.5">Website SEO & GEO Analysis</p>
 					</div>
 				</div>
-				<nav aria-label="Site sections" className="inline-flex max-w-fit rounded-xl bg-slate-100/90 p-1 border border-slate-200/70 shadow-2xs">
-					<ul className="flex flex-wrap items-center gap-1">
+				<nav
+					aria-label="Site sections"
+					data-scroll
+					className="flex w-full max-w-full overflow-x-auto rounded-xl border border-slate-200/70 bg-slate-100/90 p-1 shadow-2xs"
+				>
+					<ul className="flex flex-nowrap items-center gap-1">
 						{TABS.map((tab) => (
-							<li key={tab.label}>
+							<li key={tab.label} className="shrink-0">
 								<NavLink
 									to={tab.to ? `/sites/${id}/${tab.to}` : `/sites/${id}`}
 									end={tab.to === ""}
-									className="tab label flex items-center gap-1.5"
+									className="tab label flex items-center gap-1.5 whitespace-nowrap"
 								>
 									{tab.icon}
 									<span>{tab.label}</span>

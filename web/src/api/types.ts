@@ -129,3 +129,142 @@ export type SuggestionDetail = {
 	fix: string;
 	items: SuggestionItem[];
 };
+
+/* ---- Metrics, integrations, keywords, checks, search, backlinks, AI visibility ---- */
+
+export type EngineId = "claude" | "chatgpt" | "perplexity" | "gemini";
+
+export type Integrations = {
+	secret_key_set: boolean;
+	google: { configured: boolean };
+	engines: { engine: EngineId; configured: boolean; model: string }[];
+};
+
+export type Metrics = {
+	site_health: {
+		score: number | null;
+		previous: number | null;
+		history: { at: string; score: number }[];
+		reason: string | null;
+	};
+	ai_visibility: {
+		percent: number | null;
+		mentions: number | null;
+		citations: number | null;
+		answers: number;
+		last_run_at: string | null;
+		engines: { engine: EngineId; percent: number; mentions: number; answers: number }[];
+		reason: string | null;
+	};
+	visibility: { percent: number | null; in_top_10: number | null; keywords: number; reason: string | null };
+	organic: {
+		clicks: number | null;
+		impressions: number | null;
+		keywords: number | null;
+		avg_position: number | null;
+		clicks_previous: number | null;
+		keywords_previous: number | null;
+		daily: { date: string; clicks: number; impressions: number }[];
+		source: "search_console";
+		reason: string | null;
+	};
+	backlinks: {
+		total: number | null;
+		linked_pages: number | null;
+		top_pages: { url: string; count: number }[];
+		source: "bing";
+		synced_at: string | null;
+		reason: string | null;
+	};
+};
+
+export type LandingSource = "set" | "search_console" | "best_match" | "home";
+
+export type Keyword = {
+	id: string;
+	keyword: string;
+	target_url: string | null;
+	landing_url: string | null;
+	landing_source: LandingSource | null;
+	position: number | null;
+	clicks: number | null;
+	impressions: number | null;
+};
+
+export type CheckStatus = "passed" | "failed" | "not_run";
+
+export type CheckRow = {
+	check_id: string;
+	title: string;
+	category: Category;
+	status: CheckStatus;
+	open: number;
+	reason: string | null;
+};
+
+export type ChecksList = { crawl_id: string | null; checks: CheckRow[] };
+
+export type GoogleStatus = {
+	status: "not_connected" | "choose_property" | "connected" | "needs_reconnecting";
+	property: string | null;
+	synced_at: string | null;
+	error: string | null;
+};
+export type GoogleProperty = { property: string; permission: string };
+
+export type BingStatus = {
+	status: "not_connected" | "connected" | "needs_reconnecting";
+	site_url: string | null;
+	synced_at: string | null;
+	error: string | null;
+};
+
+export type SearchQuery = {
+	query: string;
+	clicks: number;
+	impressions: number;
+	ctr: number;
+	position: number;
+	top_page: string | null;
+};
+export type SearchPageRow = { url: string; clicks: number; impressions: number; ctr: number; position: number };
+
+export type BacklinkTarget = { target_url: string; count: number };
+export type BacklinkSource = { source_url: string; anchor_text: string | null };
+
+export type AiSettings = { brand_name: string; aliases: string[]; competitors: string[] };
+export type AiPrompt = { id: string; text: string; created_at: string };
+
+export type RunStatus = "queued" | "running" | "completed" | "failed";
+export type AiRun = {
+	id: string;
+	status: RunStatus;
+	trigger: "manual" | "scheduled";
+	engines: EngineId[];
+	answers_total: number;
+	answers_done: number;
+	error: string | null;
+	started_at: string | null;
+	finished_at: string | null;
+	created_at: string;
+};
+
+export type AiAnswer = {
+	id: string;
+	prompt_id: string;
+	prompt: string;
+	engine: EngineId;
+	model: string;
+	mentioned: boolean;
+	cited: boolean;
+	citation_rank: number | null;
+	cited_domains: string[];
+	competitor_mentions: string[];
+	error: string | null;
+};
+export type AiAnswerDetail = AiAnswer & {
+	answer_text: string;
+	citations: { url: string; title: string | null; domain: string }[];
+	notes: string[];
+};
+export type AiDomain = { domain: string; citations: number; answers: number; is_you: boolean; is_competitor: boolean };

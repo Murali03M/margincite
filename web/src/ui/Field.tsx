@@ -28,7 +28,7 @@ export function Field({ label, hint, error, ...input }: FieldProps) {
 			<input
 				{...input}
 				id={id}
-				className="field rounded-lg border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 shadow-2xs transition-all focus:border-indigo-600 focus:ring-3 focus:ring-indigo-500/15"
+				className="field rounded-lg border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 shadow-2xs transition-[border-color,box-shadow] focus:border-indigo-600 focus:ring-3 focus:ring-indigo-500/15"
 				aria-invalid={error ? true : undefined}
 				aria-describedby={described}
 			/>
@@ -59,7 +59,7 @@ export function SelectField({ label, value, onChange, options }: SelectFieldProp
 			<div className="relative">
 				<select
 					id={id}
-					className="field h-9 w-full appearance-none rounded-lg border-slate-300 bg-white py-1.5 pl-3 pr-8 text-xs font-medium text-slate-700 shadow-2xs transition-all focus:border-indigo-600 focus:ring-3 focus:ring-indigo-500/15"
+					className="field h-9 w-full appearance-none rounded-lg border-slate-300 bg-white py-1.5 pl-3 pr-8 text-xs font-medium text-slate-700 shadow-2xs transition-[border-color,box-shadow] focus:border-indigo-600 focus:ring-3 focus:ring-indigo-500/15"
 					value={value}
 					onChange={(event) => onChange(event.target.value)}
 				>

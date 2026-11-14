@@ -15,7 +15,7 @@ test("sign_in_add_a_site_watch_the_crawl_and_open_a_suggestion", async ({ page }
 	await expect(page.getByText("No score yet. It appears when the crawl finishes.")).toBeVisible();
 	await expect(page.getByText("9 pages crawled so far.")).toBeVisible({ timeout: 10_000 });
 	await expect(page.getByText("out of 100")).toBeVisible({ timeout: 10_000 });
-	await expect(page.getByText("72", { exact: true })).toBeVisible();
+	await expect(page.getByText("72", { exact: true }).first()).toBeVisible();
 
 	await page.getByRole("list", { name: "Top suggestions" }).getByRole("link", { name: "Pages are missing a title" }).click();
 	await expect(page).toHaveURL(/\/suggestions\/g1\?site=s1$/);
@@ -27,8 +27,42 @@ test("sign_in_add_a_site_watch_the_crawl_and_open_a_suggestion", async ({ page }
 	await expect(row.locator(".tag")).toHaveText("Done");
 	await expect(page.getByText("1 open, 1 done, 0 dismissed")).toBeVisible();
 
-	await page.getByRole("link", { name: "← Back to suggestions" }).click();
+	await page.getByRole("link", { name: "Back to suggestions" }).click();
 	await expect(page).toHaveURL(/\/sites\/s1\/suggestions$/);
+});
+
+test("keywords_then_an_ai_run_from_a_suggested_question_to_an_answer", async ({ page }) => {
+	const api = await fakeApi(page);
+	api.siteAdded = true;
+	await startSignedIn(page);
+
+	await page.goto("/sites/s1/keywords");
+	for (const word of ["road maps", "city guides"]) {
+		await page.getByLabel("Keyword", { exact: true }).fill(word);
+		await page.getByRole("button", { name: "Add keyword" }).click();
+		await expect(page.getByRole("table", { name: "Target keywords" }).getByText(word)).toBeVisible();
+	}
+
+	await page.getByRole("navigation", { name: "Site sections" }).getByRole("link", { name: "AI Visibility" }).click();
+	await expect(page.getByRole("heading", { name: "AI Visibility" })).toBeVisible();
+	await expect(page.getByText("No results yet")).toBeVisible();
+
+	await page.getByRole("button", { name: "Suggest questions" }).click();
+	const suggested = "Which company makes the best printed city maps?";
+	await page.getByRole("button", { name: `Add: ${suggested}` }).click();
+	await expect(page.getByRole("list", { name: "Questions" }).getByText(suggested)).toBeVisible();
+
+	await page.getByRole("button", { name: "Run now" }).click();
+	await expect(page.getByRole("progressbar", { name: "Run progress" })).toBeVisible();
+	const grid = page.getByRole("table", { name: "Answers by question and engine" });
+	await expect(grid).toBeVisible({ timeout: 15_000 });
+	await expect(grid.getByRole("columnheader", { name: "Claude" })).toBeVisible();
+
+	await grid.getByRole("link", { name: "Claude answer: Mentioned" }).click();
+	await expect(page.getByRole("heading", { name: suggested })).toBeVisible();
+	await expect(page.getByText("Example makes good maps.")).toBeVisible();
+	await page.getByRole("link", { name: /Back to AI Visibility/ }).click();
+	await expect(page).toHaveURL(/\/sites\/s1\/ai$/);
 });
 
 const SCREENS: [string, string | RegExp][] = [
@@ -69,7 +103,15 @@ test("an_expired_token_returns_to_sign_in", async ({ page }) => {
 	await expect(page.getByRole("heading", { name: "Your sites" })).toBeVisible();
 });
 
-const OVERFLOW_SCREENS = [...SCREENS.map(([path]) => path), "/sites/s1/settings", "/sites/new"];
+const NEW_SCREENS = [
+	"/sites/s1/checks",
+	"/sites/s1/keywords",
+	"/sites/s1/ai",
+	"/sites/s1/search",
+	"/sites/s1/backlinks",
+	"/sites/s1/connections",
+];
+const OVERFLOW_SCREENS = [...SCREENS.map(([path]) => path), ...NEW_SCREENS, "/sites/s1/settings", "/sites/new"];
 
 /** Elements wider than the window, not counting what sits inside a table's own scrolling box. */
 async function overflowing(page: Page): Promise<string[]> {
@@ -77,7 +119,7 @@ async function overflowing(page: Page): Promise<string[]> {
 		[...document.querySelectorAll("main *, header *")]
 			.filter((el) => !el.closest("svg") && el.getBoundingClientRect().width > 0)
 			.filter((el) => {
-				const box = el.closest('[role="region"][tabindex="0"]');
+				const box = el.closest('[role="region"][tabindex="0"], [data-scroll]');
 				return !box || box === el;
 			})
 			.filter((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5 || el.getBoundingClientRect().left < -0.5)
@@ -149,4 +191,18 @@ test("the_app_can_be_used_with_the_keyboard_alone", async ({ page }) => {
 
 	await expect(page).toHaveURL(/\/sites\/s1$/);
 	await expect(page.getByRole("heading", { level: 1, name: "example.com" })).toBeVisible();
+});
+
+test("the tab row scrolls sideways inside itself on a phone and the page does not", async ({ page }) => {
+	const api = await fakeApi(page);
+	api.siteAdded = true;
+	await startSignedIn(page);
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto("/sites/s1");
+	const tabs = page.getByRole("navigation", { name: "Site sections" });
+	await expect(tabs).toBeVisible();
+	expect(await tabs.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+	await tabs.getByRole("link", { name: "Settings" }).scrollIntoViewIfNeeded();
+	expect(await tabs.evaluate((el) => el.scrollLeft > 0)).toBe(true);
 });
