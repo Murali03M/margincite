@@ -15,6 +15,23 @@ use crate::error::AppError;
 pub const MAX_PROMPTS: i64 = 25;
 /// Manual runs one site may start per UTC day.
 pub const MAX_MANUAL_RUNS_PER_DAY: i64 = 3;
+/// Manual runs one workspace may start per UTC day, across all its sites
+/// (deleted ones included).
+pub const MAX_WORKSPACE_RUNS_PER_DAY: i64 = 10;
+/// Question-suggestion requests one site may make per UTC day.
+pub const MAX_SUGGESTIONS_PER_DAY: i64 = 10;
+
+const WORKSPACE_LIMIT: &str =
+    "You have used today's 10 AI visibility checks for this workspace. Try again tomorrow.";
+const SUGGESTION_LIMIT: &str =
+    "You have asked for suggestions 10 times today for this site. Try again tomorrow.";
+
+/// The start of today, UTC, as SQL.
+macro_rules! today_utc {
+    () => {
+        "(date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC')"
+    };
+}
 
 fn internal(err: sqlx::Error) -> AppError {
     AppError::Internal(err.into())
@@ -348,6 +365,7 @@ pub async fn create_run(
                     .into(),
             ));
         }
+        ensure_workspace_allowance(&mut tx, workspace_id).await?;
     }
     let inserted = sqlx::query_as::<_, RunRow>(concat!(
         "INSERT INTO ai_runs (id, workspace_id, site_id, status, trigger, engines, answers_total)
@@ -364,12 +382,93 @@ pub async fn create_run(
     .await;
     match inserted {
         Ok(row) => {
+            if trigger == "manual" {
+                record_usage(&mut tx, workspace_id, site_id, "manual_run").await?;
+            }
             tx.commit().await.map_err(internal)?;
             Ok(run_of(row))
         }
         Err(err) if is_unique(&err) => Err(AppError::Conflict(ACTIVE_RUN.into())),
         Err(err) => Err(internal(err)),
     }
+}
+
+/// Serialises everyone counting and spending one allowance, so two requests
+/// at once cannot both take the last place.
+async fn lock_allowance(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    key: String,
+) -> Result<(), AppError> {
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(key)
+        .execute(&mut **tx)
+        .await
+        .map_err(internal)?;
+    Ok(())
+}
+
+/// The workspace's manual runs today, deleted sites included, because the
+/// count comes from `ai_usage` and not from the runs.
+async fn ensure_workspace_allowance(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    workspace_id: Uuid,
+) -> Result<(), AppError> {
+    lock_allowance(tx, format!("ai_usage:{workspace_id}")).await?;
+    let used: i64 = sqlx::query_scalar(concat!(
+        "SELECT COUNT(*) FROM ai_usage
+         WHERE workspace_id = $1 AND kind = 'manual_run' AND created_at >= ",
+        today_utc!()
+    ))
+    .bind(workspace_id)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(internal)?;
+    if used >= MAX_WORKSPACE_RUNS_PER_DAY {
+        return Err(AppError::DailyLimit(WORKSPACE_LIMIT.into()));
+    }
+    Ok(())
+}
+
+async fn record_usage(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    workspace_id: Uuid,
+    site_id: Uuid,
+    kind: &str,
+) -> Result<(), AppError> {
+    sqlx::query("INSERT INTO ai_usage (workspace_id, site_id, kind) VALUES ($1, $2, $3)")
+        .bind(workspace_id)
+        .bind(site_id)
+        .bind(kind)
+        .execute(&mut **tx)
+        .await
+        .map_err(internal)?;
+    Ok(())
+}
+
+/// Counts one question-suggestion request against the site's day, or refuses
+/// it once the day's 10 are used. Asked before Claude is called, so a
+/// request that fails after that still counts: it may have been paid for.
+pub async fn spend_suggestion(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+) -> Result<(), AppError> {
+    let mut tx = pool.begin().await.map_err(internal)?;
+    lock_allowance(&mut tx, format!("ai_suggest:{site_id}")).await?;
+    let used: i64 = sqlx::query_scalar(concat!(
+        "SELECT COUNT(*) FROM ai_usage
+         WHERE site_id = $1 AND kind = 'suggest' AND created_at >= ",
+        today_utc!()
+    ))
+    .bind(site_id)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(internal)?;
+    if used >= MAX_SUGGESTIONS_PER_DAY {
+        return Err(AppError::DailyLimit(SUGGESTION_LIMIT.into()));
+    }
+    record_usage(&mut tx, workspace_id, site_id, "suggest").await?;
+    tx.commit().await.map_err(internal)
 }
 
 /// Moves a run to `running` (it may already be, on a retry) and records how

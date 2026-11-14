@@ -238,6 +238,7 @@ async fn suggest(
         .engines
         .claude()
         .ok_or_else(|| AppError::Invalid(NO_CLAUDE.into()))?;
+    repo::spend_suggestion(&state.pool, ws, site_id).await?;
     let settings = repo::get_settings(&state.pool, ws, site_id).await?;
     let words: Vec<String> = keywords::targets(&state.pool, ws, site_id)
         .await?
