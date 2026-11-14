@@ -102,3 +102,15 @@ Endpoints:
   Paged over items, sorted by target. `status` defaults to all.
 
 - `PATCH /suggestions/{id}` with `{ "status": "open" | "done" | "dismissed", "targets"?: string[] }` → `{ changed: int }`. Without `targets` it changes every item. An unknown status or an empty `targets` list is 422.
+
+## Integrations
+
+- `GET /integrations` → what the server is set up with. It never returns a key, secret or client id.
+
+  ```
+  { secret_key_set: bool,
+    google: { configured: bool },
+    engines: [{ engine: "claude" | "chatgpt" | "perplexity" | "gemini", configured: bool, model: string }] }
+  ```
+
+  `engines` always has the four entries in that order. An engine is `configured` when its API key is set in the server's environment.

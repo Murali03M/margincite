@@ -11,8 +11,17 @@ pub struct TestApp {
 }
 
 pub async fn spawn_app(pool: PgPool) -> TestApp {
+    spawn_app_with(pool, &[]).await
+}
+
+/// Like `spawn_app`, with extra environment settings.
+pub async fn spawn_app_with(pool: PgPool, extra: &[(&str, &str)]) -> TestApp {
     let config = Arc::new(
         Config::from_env(|key| match key {
+            _ if extra.iter().any(|(name, _)| *name == key) => extra
+                .iter()
+                .find(|(name, _)| *name == key)
+                .map(|(_, value)| value.to_string()),
             "DATABASE_URL" => Some("postgres://127.0.0.1:5432/margincite_dev".into()),
             "CRAWLER_CONTACT" => Some("https://example.com/margincite-bot".into()),
             "DEV_API_TOKENS" => {

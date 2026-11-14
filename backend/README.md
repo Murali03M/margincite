@@ -30,6 +30,15 @@ cp .env.example .env
 | `DEV_API_TOKENS` | no | Comma-separated `token=email` pairs for local sign-in |
 | `CHROME_PATH` | no | Chrome binary used to render pages that need JavaScript. Does nothing unless `RENDER_SITES_I_TRUST=yes` is also set. |
 | `RENDER_SITES_I_TRUST` | no | Set to `yes` to allow rendering. Without it, `CHROME_PATH` is ignored and a warning is logged. |
+| `MARGINCITE_SECRET_KEY` | no | Encrypts stored Google refresh tokens and Bing API keys. 32 random bytes as base64 (`openssl rand -base64 32`). An invalid value stops start-up. |
+| `PUBLIC_BASE_URL` | no | Where the web app lives, for sign-in redirects. Defaults to `http://localhost:5174`. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client for Search Console. Set both or neither; one alone stops start-up. |
+| `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` | no | Claude as an AI engine. Model defaults to `claude-opus-5-5`. |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | no | ChatGPT as an AI engine. Model defaults to `gpt-5.6`. |
+| `PERPLEXITY_API_KEY`, `PERPLEXITY_MODEL` | no | Perplexity as an AI engine. Model defaults to `sonar`. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | no | Gemini as an AI engine. Model defaults to `gemini-3.5-flash`. |
+
+AI engine keys are server settings: they are read from the environment, never stored in the database, and never returned by the API. An engine without a key is off. `GET /api/v1/integrations` shows which ones are on.
 
 **Warning:** rendering lets the pages being crawled make your machine fetch internal addresses (for example `127.0.0.1` or a cloud metadata address). Turn it on only on your own machine, for sites you own.
 
