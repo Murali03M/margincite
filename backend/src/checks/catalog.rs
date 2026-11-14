@@ -2,6 +2,47 @@
 
 use super::context::Category;
 
+/// Something a check cannot run without. A check whose need is missing for a
+/// site is `not_run` there, and is left out of that site's score.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Need {
+    /// At least one target keyword.
+    Keywords,
+    /// Synced Search Console data.
+    SearchConsole,
+    /// A completed AI visibility run.
+    AiRun,
+}
+
+impl Need {
+    /// The sentence shown in the checks list when this need is missing.
+    pub fn reason(self) -> &'static str {
+        match self {
+            Need::Keywords => "Add target keywords to run this check.",
+            Need::SearchConsole => "Connect Google Search Console to run this check.",
+            Need::AiRun => "Run an AI visibility check to see this.",
+        }
+    }
+}
+
+/// What a site has, which decides which checks can run for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Available {
+    pub keywords: bool,
+    pub search_console: bool,
+    pub ai_run: bool,
+}
+
+impl Available {
+    pub fn has(self, need: Need) -> bool {
+        match need {
+            Need::Keywords => self.keywords,
+            Need::SearchConsole => self.search_console,
+            Need::AiRun => self.ai_run,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct CheckDef {
     pub id: &'static str,
@@ -13,6 +54,27 @@ pub struct CheckDef {
     pub title: &'static str,
     pub why: &'static str,
     pub fix: &'static str,
+    /// What the check cannot run without. Empty for checks that need only the crawl.
+    pub needs: &'static [Need],
+}
+
+impl CheckDef {
+    /// The first missing need's sentence, or `None` when the check can run.
+    pub fn not_run_reason(&self, available: Available) -> Option<&'static str> {
+        self.needs
+            .iter()
+            .find(|need| !available.has(**need))
+            .map(|need| need.reason())
+    }
+}
+
+/// The most a site could lose: the severity of every check that can run for it.
+pub fn severity_total(available: Available) -> u32 {
+    CHECKS
+        .iter()
+        .filter(|check| check.not_run_reason(available).is_none())
+        .map(|check| u32::from(check.severity))
+        .sum()
 }
 
 pub fn all() -> &'static [CheckDef] {
@@ -40,7 +102,12 @@ const fn def(
         title,
         why,
         fix,
+        needs: &[],
     }
+}
+
+const fn needing(check: CheckDef, needs: &'static [Need]) -> CheckDef {
+    CheckDef { needs, ..check }
 }
 
 use Category::{AiReadiness as AI, Content as C, Technical as T};
@@ -214,4 +281,43 @@ static CHECKS: &[CheckDef] = &[
         "When several pages carry the same text, search engines and AI tools pick one and may ignore the rest.",
         "Rewrite the pages so each is distinct, or merge them and redirect the extra addresses.",
     ),
+    needing(def(
+        "keyword_not_in_title", C, 2, 1,
+        "Pages whose title leaves out a target keyword",
+        "The title is the strongest hint of what a page is about, and it does not use the words of a keyword this page is meant to be found for.",
+        "Work the keyword into the title in a natural way, near the start if it reads well.",
+    ), KEYWORDS),
+    needing(def(
+        "keyword_not_in_h1", C, 2, 1,
+        "Pages whose main heading leaves out a target keyword",
+        "The main heading tells readers what the page is about, and it does not use the words of a keyword this page is meant to be found for.",
+        "Rewrite the main heading so it says the keyword in plain words.",
+    ), KEYWORDS),
+    needing(def(
+        "keyword_not_in_description", C, 1, 1,
+        "Pages whose description leaves out a target keyword",
+        "Search engines often show the meta description in bold around the words people searched for, and this one does not use the keyword.",
+        "Rewrite the description so it mentions the keyword and says why to visit.",
+    ), KEYWORDS),
+    needing(def(
+        "keyword_not_in_body", C, 2, 2,
+        "Pages whose text never uses a target keyword",
+        "The text of the page does not contain the words of a keyword it is meant to be found for, so it may not look like an answer to that search.",
+        "Cover the topic in the page text and use the keyword where it fits naturally.",
+    ), KEYWORDS),
+    needing(def(
+        "keyword_stuffing", C, 2, 1,
+        "Pages that repeat a target keyword too often",
+        "The keyword makes up more than 3% of the page's words, or is repeated in the title. Repetition like this reads badly and search engines may discount it.",
+        "Cut repeats and use synonyms or plain pronouns. Say the keyword once or twice per section at most.",
+    ), KEYWORDS),
+    needing(def(
+        "keyword_cannibalization", C, 2, 3,
+        "Keywords where several of your pages compete",
+        "Search Console shows two or more of your pages each getting a real share of the searches for one keyword, so they split the audience between them.",
+        "Pick the page that should answer the keyword. Merge the others into it, or rewrite them to target different searches.",
+    ), SEARCH_KEYWORDS),
 ];
+
+const KEYWORDS: &[Need] = &[Need::Keywords];
+const SEARCH_KEYWORDS: &[Need] = &[Need::Keywords, Need::SearchConsole];

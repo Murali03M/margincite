@@ -1,4 +1,4 @@
-use margincite::checks::catalog;
+use margincite::checks::catalog::{self, Available};
 use margincite::checks::context::Category;
 use margincite::checks::store::replace_findings;
 use margincite::checks::Finding;
@@ -417,11 +417,98 @@ async fn score_is_100_with_no_open_items_and_lower_with_more(pool: PgPool) {
     assert_eq!((clean.score, clean.html_pages), (Some(100), 2));
     let found = [on_page("title_missing", A), on_page("title_missing", B)];
     let worse = crawl(&pool, &s, &[A, B], &found).await;
-    let total: u32 = catalog::all().iter().map(|c| c.severity as u32).sum();
+    let total: u32 = catalog::all()
+        .iter()
+        .filter(|c| c.needs.is_empty())
+        .map(|c| c.severity as u32)
+        .sum();
     let expected = (100.0 * (1.0 - 3.0 / f64::from(total))).round() as i32;
     assert_eq!(worse.score, Some(expected));
     assert!(worse.score < clean.score);
-    assert!(rank::catalog_severity_total() == total);
+    assert_eq!(catalog::severity_total(Available::default()), total);
+    assert!(rank::catalog_severity_total() > total);
+}
+
+/// The catalog's severities before the keyword checks were added.
+const SEVERITY_BEFORE_KEYWORD_CHECKS: u32 = 52;
+
+#[sqlx::test]
+async fn checks_that_cannot_run_are_left_out_of_the_score(pool: PgPool) {
+    let s = site(&pool).await;
+    let found = [on_page("title_missing", A), on_page("title_missing", B)];
+    let scored = crawl(&pool, &s, &[A, B], &found).await;
+    // The same score a site had before keyword checks existed.
+    assert_eq!(
+        catalog::severity_total(Available::default()),
+        SEVERITY_BEFORE_KEYWORD_CHECKS
+    );
+    let before = (100.0 * (1.0 - 3.0 / f64::from(SEVERITY_BEFORE_KEYWORD_CHECKS))).round();
+    assert_eq!(scored.score, Some(before as i32));
+}
+
+#[sqlx::test]
+async fn keyword_checks_join_the_score_once_the_site_has_keywords(pool: PgPool) {
+    let s = site(&pool).await;
+    sqlx::query(
+        "INSERT INTO site_keywords (id, workspace_id, site_id, keyword) VALUES ($1, $2, $3, 'widgets')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(s.workspace_id)
+    .bind(s.site_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let found = [on_page("title_missing", A), on_page("title_missing", B)];
+    let scored = crawl(&pool, &s, &[A, B], &found).await;
+    // Five keyword checks run (severities 2+2+1+2+2); cannibalization needs
+    // Search Console and stays out.
+    let total = SEVERITY_BEFORE_KEYWORD_CHECKS + 9;
+    let with_keywords = Available {
+        keywords: true,
+        ..Available::default()
+    };
+    assert_eq!(catalog::severity_total(with_keywords), total);
+    let expected = (100.0 * (1.0 - 3.0 / f64::from(total))).round();
+    assert_eq!(scored.score, Some(expected as i32));
+}
+
+#[sqlx::test]
+async fn a_fixed_keyword_item_is_resolved_by_the_next_crawl(pool: PgPool) {
+    let s = site(&pool).await;
+    let target = format!("\"widgets\" on {A}");
+    let finding = Finding::page(
+        "keyword_not_in_title",
+        &target,
+        json!({"keyword": "widgets", "url": A, "landing_source": "set"}),
+    );
+    crawl(&pool, &s, &[A], &[finding]).await;
+    assert_eq!(
+        status_of(&pool, &s, "keyword_not_in_title", &target)
+            .await
+            .as_deref(),
+        Some("open")
+    );
+    crawl(&pool, &s, &[A], &[]).await;
+    assert_eq!(
+        status_of(&pool, &s, "keyword_not_in_title", &target)
+            .await
+            .as_deref(),
+        Some("done")
+    );
+    // A page that could not be read proves nothing.
+    let finding = Finding::page(
+        "keyword_not_in_title",
+        &target,
+        json!({"keyword": "widgets", "url": A, "landing_source": "set"}),
+    );
+    crawl(&pool, &s, &[A], &[finding]).await;
+    crawl_rows(&pool, &s, &[timed_out(A)], &[]).await;
+    assert_eq!(
+        status_of(&pool, &s, "keyword_not_in_title", &target)
+            .await
+            .as_deref(),
+        Some("open")
+    );
 }
 
 #[sqlx::test]

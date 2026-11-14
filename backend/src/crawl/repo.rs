@@ -6,6 +6,7 @@ use super::clean::{strip_nul, strip_nul_json, strip_nul_owned};
 use crate::checks::{CrawlContext, PageView};
 use crate::crawl::extract::PageFacts;
 use crate::error::AppError;
+use crate::keywords::repo as keywords;
 
 /// How much of a robots.txt is kept.
 const ROBOTS_TXT_LIMIT: usize = 500_000;
@@ -558,8 +559,9 @@ pub async fn load_context(
     workspace_id: Uuid,
     crawl_id: Uuid,
 ) -> Result<CrawlContext, AppError> {
-    let (root, robots_txt, sitemap_found): (String, Option<String>, bool) = sqlx::query_as(
-        "SELECT s.root_url, c.robots_txt, c.sitemap_found
+    let (root, robots_txt, sitemap_found, site_id): (String, Option<String>, bool, Uuid) =
+        sqlx::query_as(
+        "SELECT s.root_url, c.robots_txt, c.sitemap_found, c.site_id
          FROM crawls c JOIN sites s ON s.id = c.site_id AND s.workspace_id = c.workspace_id
          WHERE c.id = $1 AND c.workspace_id = $2",
     )
@@ -584,6 +586,8 @@ pub async fn load_context(
         robots_txt,
         sitemap_found,
         pages: rows.into_iter().map(page_view).collect(),
+        keywords: keywords::targets(pool, workspace_id, site_id).await?,
+        search: None,
     })
 }
 

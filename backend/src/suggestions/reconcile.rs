@@ -4,7 +4,7 @@ use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::rank;
-use crate::checks::{catalog, TargetKind};
+use crate::checks::{availability, catalog, TargetKind};
 use crate::error::AppError;
 
 fn internal(err: sqlx::Error) -> AppError {
@@ -94,7 +94,8 @@ async fn upsert_items(
 /// really looked at it: the site itself, or a page it read, meaning a page
 /// with no fetch error and a status below 400. A page that timed out or
 /// returned an error proves nothing, so its items keep their status. A
-/// `broken_page` item follows the same rule: it is done once the page reads
+/// keyword item's target reads `"keyword" on <address>`, so the page it needs
+/// read is the address in its evidence. A `broken_page` item follows the same rule: it is done once the page reads
 /// successfully, and is found again, so stays open, while it does not.
 async fn resolve_missing(
     tx: &mut Transaction<'_, Postgres>,
@@ -113,7 +114,8 @@ async fn resolve_missing(
                WHERE f.crawl_id = $3 AND f.check_id = s.check_id AND f.target = i.target)
            AND (i.target_kind = 'site' OR EXISTS (
                SELECT 1 FROM pages p
-               WHERE p.crawl_id = $3 AND p.workspace_id = $1 AND p.url = i.target
+               WHERE p.crawl_id = $3 AND p.workspace_id = $1
+                 AND p.url = CASE WHEN s.check_id LIKE 'keyword\\_%' THEN i.evidence->>'url' ELSE i.target END
                  AND p.fetch_error IS NULL AND p.status_code < 400))",
     )
     .bind(workspace_id)
@@ -131,6 +133,7 @@ async fn store_score(
     site_id: Uuid,
     crawl_id: Uuid,
 ) -> Result<(), AppError> {
+    let available = availability::load(&mut **tx, workspace_id, site_id).await?;
     let html_pages: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM pages
          WHERE crawl_id = $1 AND workspace_id = $2 AND status_code = 200 AND facts IS NOT NULL",
@@ -163,7 +166,7 @@ async fn store_score(
             Some((def.severity, rank::reach(*count, html_pages, kind)))
         })
         .collect();
-    let score = rank::score(&weights, rank::catalog_severity_total(), html_pages);
+    let score = rank::score(&weights, catalog::severity_total(available), html_pages);
     sqlx::query(
         "UPDATE crawls SET score = $3, html_pages = $4 WHERE id = $1 AND workspace_id = $2",
     )

@@ -108,6 +108,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::crawl::routes::routes())
         .merge(crate::suggestions::routes::routes())
         .merge(crate::integrations::routes())
+        .merge(crate::keywords::routes::routes())
         .fallback(unknown)
         .layer(middleware::from_fn_with_state(
             state.clone(),

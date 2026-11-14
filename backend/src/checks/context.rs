@@ -88,6 +88,29 @@ impl PageView {
     }
 }
 
+/// A word or phrase a person wants the site to be found for, and the page
+/// they chose for it, if any.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeywordTarget {
+    pub keyword: String,
+    pub target_url: Option<String>,
+}
+
+/// One search query and one page that Search Console showed for it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct QueryPage {
+    pub query: String,
+    pub page: String,
+    pub clicks: i64,
+    pub impressions: i64,
+}
+
+/// What Search Console knows about the site, bounded by the sync's row limit.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SearchData {
+    pub rows: Vec<QueryPage>,
+}
+
 /// Everything a crawl found, loaded once and read by every check.
 #[derive(Debug, Clone)]
 pub struct CrawlContext {
@@ -95,6 +118,10 @@ pub struct CrawlContext {
     pub robots_txt: Option<String>,
     pub sitemap_found: bool,
     pub pages: Vec<PageView>,
+    /// The site's target keywords, oldest first. Empty when none were added.
+    pub keywords: Vec<KeywordTarget>,
+    /// `None` until Search Console is connected and has synced.
+    pub search: Option<SearchData>,
 }
 
 impl CrawlContext {
@@ -194,6 +221,8 @@ pub mod fixtures {
             robots_txt: None,
             sitemap_found: true,
             pages,
+            keywords: vec![],
+            search: None,
         }
     }
 }

@@ -11,6 +11,7 @@ pub mod error;
 mod http;
 pub mod integrations;
 pub mod jobs;
+pub mod keywords;
 pub mod secrets;
 pub mod sites;
 pub mod suggestions;

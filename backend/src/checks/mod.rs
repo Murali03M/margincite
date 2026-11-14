@@ -1,9 +1,11 @@
 //! Checks are pure rules: a crawl's pages in, findings out.
 
 pub mod ai;
+pub mod availability;
 pub mod catalog;
 pub mod content;
 pub mod context;
+pub mod keywords;
 pub mod store;
 pub mod technical;
 
@@ -11,7 +13,13 @@ pub use context::{Category, CrawlContext, Finding, PageView, TargetKind};
 
 /// Every check, sorted by check id then target so a rerun gives the same list.
 pub fn run_all(ctx: &CrawlContext) -> Vec<Finding> {
-    let mut findings = [technical::run(ctx), ai::run(ctx), content::run(ctx)].concat();
+    let mut findings = [
+        technical::run(ctx),
+        ai::run(ctx),
+        content::run(ctx),
+        keywords::run(ctx),
+    ]
+    .concat();
     findings.sort_by(|a, b| (a.check_id, &a.target).cmp(&(b.check_id, &b.target)));
     findings
 }
@@ -64,6 +72,58 @@ mod catalog_tests {
             assert_eq!(catalog::get(check.id).map(|c| c.id), Some(check.id));
         }
         assert!(catalog::get("nope").is_none());
+    }
+
+    #[test]
+    fn checks_that_need_something_are_not_run_without_it() {
+        use catalog::{Available, Need};
+        let none = Available::default();
+        let title = catalog::get("keyword_not_in_title").unwrap();
+        assert_eq!(title.needs, &[Need::Keywords]);
+        assert_eq!(title.not_run_reason(none), Some(Need::Keywords.reason()));
+        let keywords = Available {
+            keywords: true,
+            ..none
+        };
+        assert_eq!(title.not_run_reason(keywords), None);
+        let cannibal = catalog::get("keyword_cannibalization").unwrap();
+        assert_eq!(
+            cannibal.not_run_reason(keywords),
+            Some(Need::SearchConsole.reason())
+        );
+        let both = Available {
+            search_console: true,
+            ..keywords
+        };
+        assert_eq!(cannibal.not_run_reason(both), None);
+        assert_eq!(
+            catalog::get("title_missing").unwrap().not_run_reason(none),
+            None
+        );
+        assert!(Available {
+            ai_run: true,
+            ..none
+        }
+        .has(Need::AiRun));
+        assert!(!Need::AiRun.reason().is_empty());
+    }
+
+    #[test]
+    fn the_severity_total_grows_only_with_what_a_site_has() {
+        use catalog::{severity_total, Available};
+        let none = severity_total(Available::default());
+        let keywords = severity_total(Available {
+            keywords: true,
+            ..Available::default()
+        });
+        let everything = severity_total(Available {
+            keywords: true,
+            search_console: true,
+            ai_run: true,
+        });
+        assert!(none < keywords && keywords < everything);
+        let all: u32 = catalog::all().iter().map(|c| u32::from(c.severity)).sum();
+        assert_eq!(everything, all);
     }
 
     #[test]

@@ -114,3 +114,30 @@ Endpoints:
   ```
 
   `engines` always has the four entries in that order. An engine is `configured` when its API key is set in the server's environment.
+
+## Keywords
+
+`Keyword = { id, keyword, target_url: string | null, landing_url: string | null, landing_source: "set" | "search_console" | "best_match" | "home" | null, position: number | null, clicks: int | null, impressions: int | null }`
+
+A keyword is a word or phrase the site wants to be found for. `target_url` is the page the person chose for it. `landing_url` is the page the checks judge it on, picked from the latest completed crawl: the chosen page when it was crawled (`set`), else the crawled page Search Console shows most for that query (`search_console`), else the crawled page whose title, main heading and description hold the most of the keyword's words (`best_match`), else the home page (`home`). Both are `null` before the first completed crawl. `position`, `clicks` and `impressions` come from Search Console, last 28 days, and are `null` until it is connected.
+
+- `GET /sites/{id}/keywords` → `Keyword[]`, oldest first, no meta
+- `POST /sites/{id}/keywords` with `{ "keyword": string, "target_url"?: string }` → 201 `Keyword`. The keyword is trimmed and its spaces collapsed. `target_url` may be a web address on the site or a path such as `/pricing`; blank means none.
+  - 422 for an empty keyword, one over 100 characters, one with no letter or number, or a `target_url` that is not on the site.
+  - 409 for a duplicate (case-insensitive) and 409 `"A site can have at most 50 keywords."`
+- `PATCH /keywords/{id}` with `{ "target_url": string | null }` → `Keyword`. `null` clears it. Same 422 rule.
+- `DELETE /keywords/{id}` → `{ deleted: true }`
+
+Changing keywords does not re-run checks. The next crawl does.
+
+## Checks
+
+- `GET /sites/{id}/checks` → every check Margincite makes, in catalog order:
+
+  ```
+  { crawl_id: uuid | null,
+    checks: [{ check_id, title, category: "technical" | "ai_readiness" | "content",
+               status: "passed" | "failed" | "not_run", open: int, reason: string | null }] }
+  ```
+
+  `crawl_id` is the latest completed crawl. A check is `not_run`, with a plain `reason`, when the site lacks what it needs (target keywords, Search Console data, an AI visibility run) or has no completed crawl yet. Otherwise it is `failed` when it has open items (`open` counts them) and `passed` when it has none. A dismissed item is not open. `not_run` checks have `open` 0 and are left out of the site's score.

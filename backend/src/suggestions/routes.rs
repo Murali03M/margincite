@@ -8,6 +8,7 @@ use uuid::Uuid;
 use super::repo::{self, Counts, ItemRow, ListFilter, SuggestionRow};
 use super::Status;
 use crate::auth::Principal;
+use crate::checks::availability;
 use crate::checks::catalog::{self, CheckDef};
 use crate::checks::context::Category;
 use crate::checks::store::findings_for_page;
@@ -24,6 +25,7 @@ const TOP_COUNT: usize = 5;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/v1/sites/{id}/summary", get(summary))
+        .route("/api/v1/sites/{id}/checks", get(list_checks))
         .route("/api/v1/sites/{id}/suggestions", get(list_suggestions))
         .route(
             "/api/v1/suggestions/{id}",
@@ -296,4 +298,74 @@ async fn page_findings(
             .then_with(|| a.check_id.cmp(&b.check_id))
     });
     Ok(Json(Envelope::ok(out)))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum CheckStatus {
+    Passed,
+    Failed,
+    NotRun,
+}
+
+#[derive(Serialize)]
+struct CheckOut {
+    check_id: &'static str,
+    title: &'static str,
+    category: Category,
+    status: CheckStatus,
+    open: i64,
+    reason: Option<&'static str>,
+}
+
+#[derive(Serialize)]
+struct ChecksOut {
+    crawl_id: Option<Uuid>,
+    checks: Vec<CheckOut>,
+}
+
+const NO_CRAWL_REASON: &str = "Crawl the site to run this check.";
+
+/// One entry per check in the catalog. `not_run` when the site lacks what the
+/// check needs, or has no finished crawl yet; `failed` when it has open items;
+/// otherwise `passed`.
+async fn list_checks(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(site_id): Path<Uuid>,
+) -> Result<Json<Envelope<ChecksOut>>, AppError> {
+    let (pool, ws) = (&state.pool, principal.workspace_id);
+    sites::get(pool, ws, site_id).await?;
+    let crawl = crawls::latest_completed(pool, ws, site_id).await?;
+    let available = availability::load(pool, ws, site_id).await?;
+    let (rows, _) = repo::list(pool, ws, site_id, ListFilter::default(), 1, i64::MAX / 2).await?;
+    let checks = catalog::all()
+        .iter()
+        .map(|def| {
+            let open = rows
+                .iter()
+                .find(|row| row.check_id == def.id)
+                .map_or(0, |row| row.open);
+            let missing = def
+                .not_run_reason(available)
+                .or(crawl.is_none().then_some(NO_CRAWL_REASON));
+            let status = match (missing, open) {
+                (Some(_), _) => CheckStatus::NotRun,
+                (None, 0) => CheckStatus::Passed,
+                (None, _) => CheckStatus::Failed,
+            };
+            CheckOut {
+                check_id: def.id,
+                title: def.title,
+                category: def.category,
+                status,
+                open: if status == CheckStatus::NotRun { 0 } else { open },
+                reason: missing,
+            }
+        })
+        .collect();
+    Ok(Json(Envelope::ok(ChecksOut {
+        crawl_id: crawl.map(|c| c.id),
+        checks,
+    })))
 }
