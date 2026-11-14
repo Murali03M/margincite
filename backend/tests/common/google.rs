@@ -1,7 +1,7 @@
 //! A running app wired to a mock Google, with one workspace and one site.
 
 use margincite::crawl::repo::{self, Finish, NewPage};
-use margincite::integrations::google::GoogleHosts;
+use margincite::integrations::google::{hash_nonce, GoogleHosts};
 use margincite::secrets::Secrets;
 use serde_json::{json, Value};
 use sqlx::PgPool;
@@ -20,6 +20,18 @@ pub struct GoogleWorld {
     pub mock: MockServer,
     pub workspace_id: Uuid,
     pub site_id: Uuid,
+}
+
+/// The nonce the browser in tests holds; `new_state` stores its hash.
+pub const NONCE: &str = "browser-nonce-0123456789abcdefghijklmnopqrstuvwxyz";
+pub const OAUTH_COOKIE: &str = "margincite_oauth";
+
+pub fn location_of(response: &reqwest::Response) -> String {
+    response
+        .headers()
+        .get("location")
+        .map(|v| v.to_str().unwrap().to_string())
+        .unwrap_or_default()
 }
 
 pub fn hosts(mock: &MockServer) -> GoogleHosts {
@@ -91,21 +103,25 @@ impl GoogleWorld {
         format!("/api/v1/sites/{}/integrations/google{tail}", self.site_id)
     }
 
-    /// The callback as the browser makes it, redirects not followed.
+    /// The callback as the browser makes it that started the sign-in: it
+    /// carries the nonce cookie. Redirects are not followed.
     pub async fn callback(&self, query: &str) -> (u16, String) {
-        let response = self
+        let cookie = format!("{OAUTH_COOKIE}={NONCE}");
+        let response = self.callback_response(query, Some(&cookie)).await;
+        let location = location_of(&response);
+        (response.status().as_u16(), location)
+    }
+
+    /// The callback with exactly this `Cookie` header, or none.
+    pub async fn callback_response(&self, query: &str, cookie: Option<&str>) -> reqwest::Response {
+        let mut request = self
             .app
             .no_redirect
-            .get(self.url(&format!("/api/v1/oauth/google/callback?{query}")))
-            .send()
-            .await
-            .unwrap();
-        let location = response
-            .headers()
-            .get("location")
-            .map(|v| v.to_str().unwrap().to_string())
-            .unwrap_or_default();
-        (response.status().as_u16(), location)
+            .get(self.url(&format!("/api/v1/oauth/google/callback?{query}")));
+        if let Some(cookie) = cookie {
+            request = request.header("cookie", cookie);
+        }
+        request.send().await.unwrap()
     }
 
     pub fn connections_url(&self, tail: &str) -> String {
@@ -119,12 +135,13 @@ impl GoogleWorld {
     pub async fn new_state(&self) -> Uuid {
         let id = Uuid::new_v4();
         sqlx::query(
-            "INSERT INTO oauth_states (id, workspace_id, site_id, provider)
-             VALUES ($1, $2, $3, 'google')",
+            "INSERT INTO oauth_states (id, workspace_id, site_id, provider, nonce_hash)
+             VALUES ($1, $2, $3, 'google', $4)",
         )
         .bind(id)
         .bind(self.workspace_id)
         .bind(self.site_id)
+        .bind(hash_nonce(NONCE))
         .execute(&self.pool)
         .await
         .unwrap();

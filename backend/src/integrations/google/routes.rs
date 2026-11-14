@@ -3,7 +3,7 @@
 //! query parameter as hostile.
 
 use axum::extract::{Path, Query, State};
-use axum::http::{header, StatusCode};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -121,11 +121,12 @@ async fn start(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-) -> Result<Json<Envelope<Start>>, AppError> {
+) -> Result<Response, AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;
     let (credentials, _) = setup(&state)?;
-    let state_id = repo::create_state(&state.pool, ws, site_id).await?;
+    let nonce = oauth::new_nonce();
+    let state_id = repo::create_state(&state.pool, ws, site_id, &oauth::hash_nonce(&nonce)).await?;
     let redirect_uri = oauth::redirect_uri(&state.config.public_base_url);
     let auth_url = oauth::authorization_url(
         state.google.hosts(),
@@ -134,7 +135,12 @@ async fn start(
         state_id,
     )
     .map_err(|err| AppError::Internal(err.into()))?;
-    Ok(Json(Envelope::ok(Start { auth_url })))
+    let cookie = oauth::nonce_cookie(&nonce, &state.config.public_base_url);
+    Ok((
+        [(header::SET_COOKIE, cookie)],
+        Json(Envelope::ok(Start { auth_url })),
+    )
+        .into_response())
 }
 
 #[derive(Deserialize)]
@@ -147,13 +153,30 @@ struct CallbackParams {
 /// The browser comes back from Google. Whatever happens, it is sent on to the
 /// web app; the address is built from `PUBLIC_BASE_URL` and a site id that
 /// came from our own table.
-async fn callback(State(state): State<AppState>, Query(params): Query<CallbackParams>) -> Response {
-    let (site_id, outcome) = finish_sign_in(&state, params).await;
-    let location = oauth::app_redirect(&state.config.public_base_url, site_id, outcome);
-    (StatusCode::FOUND, [(header::LOCATION, location)]).into_response()
+async fn callback(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<CallbackParams>,
+) -> Response {
+    let browser_nonce = oauth::nonce_from_cookies(&headers);
+    let (site_id, outcome) = finish_sign_in(&state, params, browser_nonce.as_deref()).await;
+    let base = &state.config.public_base_url;
+    let location = oauth::app_redirect(base, site_id, outcome);
+    (
+        StatusCode::FOUND,
+        [
+            (header::LOCATION, location),
+            (header::SET_COOKIE, oauth::clear_cookie(base)),
+        ],
+    )
+        .into_response()
 }
 
-async fn finish_sign_in(state: &AppState, params: CallbackParams) -> (Option<Uuid>, Outcome) {
+async fn finish_sign_in(
+    state: &AppState,
+    params: CallbackParams,
+    browser_nonce: Option<&str>,
+) -> (Option<Uuid>, Outcome) {
     let fail = |site: Option<Uuid>, reason| (site, Outcome::Error(reason));
     let Some(state_id) = params.state.as_deref().and_then(|s| s.parse::<Uuid>().ok()) else {
         return fail(None, Reason::InvalidState);
@@ -166,6 +189,11 @@ async fn finish_sign_in(state: &AppState, params: CallbackParams) -> (Option<Uui
             return fail(None, Reason::ServerError);
         }
     };
+    // The state alone proves nothing: a link can be passed to someone else.
+    // Only the browser that started the sign-in holds the matching nonce.
+    if !oauth::nonce_matches(pending.nonce_hash.as_deref(), browser_nonce) {
+        return fail(None, Reason::InvalidState);
+    }
     let site = Some(pending.site_id);
     if !pending.fresh {
         return fail(site, Reason::Expired);

@@ -29,6 +29,8 @@ pub struct PendingState {
     pub workspace_id: Uuid,
     pub site_id: Uuid,
     pub fresh: bool,
+    /// SHA-256 of the nonce held by the browser that started the sign-in.
+    pub nonce_hash: Option<String>,
 }
 
 /// Records that this site's owner is about to sign in. Also forgets attempts
@@ -37,6 +39,7 @@ pub async fn create_state(
     pool: &PgPool,
     workspace_id: Uuid,
     site_id: Uuid,
+    nonce_hash: &str,
 ) -> Result<Uuid, AppError> {
     sqlx::query("DELETE FROM oauth_states WHERE created_at < now() - interval '1 hour'")
         .execute(pool)
@@ -44,12 +47,14 @@ pub async fn create_state(
         .map_err(internal)?;
     let id = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO oauth_states (id, workspace_id, site_id, provider) VALUES ($1, $2, $3, $4)",
+        "INSERT INTO oauth_states (id, workspace_id, site_id, provider, nonce_hash)
+         VALUES ($1, $2, $3, $4, $5)",
     )
     .bind(id)
     .bind(workspace_id)
     .bind(site_id)
     .bind(PROVIDER)
+    .bind(nonce_hash)
     .execute(pool)
     .await
     .map_err(internal)?;
@@ -61,7 +66,8 @@ pub async fn create_state(
 pub async fn peek_state(pool: &PgPool, id: Uuid) -> Result<Option<PendingState>, AppError> {
     sqlx::query_as(
         "SELECT o.workspace_id, o.site_id,
-                o.created_at > now() - ($2 * interval '1 minute') AS fresh
+                o.created_at > now() - ($2 * interval '1 minute') AS fresh,
+                o.nonce_hash
          FROM oauth_states o
          JOIN sites s ON s.id = o.site_id AND s.workspace_id = o.workspace_id
          WHERE o.id = $1 AND o.provider = $3",

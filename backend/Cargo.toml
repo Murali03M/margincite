@@ -19,6 +19,7 @@ scraper = "0.29.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 sqlx = { version = "0.9.0", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "migrate", "macros", "time"] }
+sha2 = "0.11.1"
 subtle = "2.6.1"
 texting_robots = "0.2.2"
 thiserror = "2.0.21"

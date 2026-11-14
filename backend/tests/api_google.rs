@@ -1,6 +1,7 @@
 mod common;
 
-use common::google::{GoogleWorld, ACCESS_TOKEN, REFRESH_TOKEN};
+use common::google::{location_of, GoogleWorld, ACCESS_TOKEN, NONCE, OAUTH_COOKIE, REFRESH_TOKEN};
+use margincite::integrations::google::hash_nonce;
 use serde_json::{json, Value};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -106,6 +107,198 @@ async fn another_workspaces_site_is_not_found_on_every_endpoint(pool: PgPool) {
     }
 }
 
+// ---------------------------------------------------------------- browser binding
+
+fn set_cookie(response: &reqwest::Response) -> String {
+    response
+        .headers()
+        .get("set-cookie")
+        .expect("a Set-Cookie header")
+        .to_str()
+        .unwrap()
+        .to_string()
+}
+
+async fn start_response(w: &GoogleWorld) -> reqwest::Response {
+    w.app
+        .client
+        .post(w.url(&w.google_path("/start")))
+        .header("authorization", "Bearer test-token")
+        .send()
+        .await
+        .unwrap()
+}
+
+#[sqlx::test]
+async fn start_sets_an_http_only_lax_cookie_scoped_to_the_oauth_path(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    let response = start_response(&w).await;
+    assert_eq!(response.status(), 200);
+    let cookie = set_cookie(&response);
+    let (pair, attributes) = cookie.split_once(';').unwrap();
+    let nonce = pair.strip_prefix("margincite_oauth=").unwrap();
+    assert!(nonce.len() >= 43, "32 bytes in base64url: {nonce}");
+    assert!(nonce
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+    for attribute in [
+        "Path=/api/v1/oauth/google",
+        "HttpOnly",
+        "SameSite=Lax",
+        "Max-Age=600",
+    ] {
+        assert!(attributes.contains(attribute), "{attribute} in {cookie}");
+    }
+    assert!(!attributes.contains("Secure"), "http base url: {cookie}");
+}
+
+#[sqlx::test]
+async fn start_marks_the_cookie_secure_only_for_an_https_base_url(pool: PgPool) {
+    let mut settings = common::GOOGLE_SETTINGS.to_vec();
+    settings.push(("PUBLIC_BASE_URL", "https://app.example.com"));
+    let w = GoogleWorld::with_settings(pool, &settings).await;
+    let cookie = set_cookie(&start_response(&w).await);
+    assert!(cookie.contains("; Secure"), "{cookie}");
+}
+
+#[sqlx::test]
+async fn the_stored_value_is_a_hash_and_each_start_gets_a_new_nonce(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    let first = set_cookie(&start_response(&w).await);
+    let second = set_cookie(&start_response(&w).await);
+    let nonce = |c: &str| {
+        c.split(';')
+            .next()
+            .unwrap()
+            .trim_start_matches("margincite_oauth=")
+            .to_string()
+    };
+    assert_ne!(nonce(&first), nonce(&second));
+    let hashes: Vec<String> =
+        sqlx::query_scalar("SELECT nonce_hash FROM oauth_states ORDER BY created_at")
+            .fetch_all(&w.pool)
+            .await
+            .unwrap();
+    assert_eq!(hashes.len(), 2);
+    assert_eq!(hashes[0], hash_nonce(&nonce(&first)));
+    assert_eq!(hashes[1], hash_nonce(&nonce(&second)));
+    for (hash, cookie) in hashes.iter().zip([&first, &second]) {
+        assert_ne!(hash, &nonce(cookie));
+        assert!(!hash.contains(&nonce(cookie)));
+    }
+}
+
+#[sqlx::test]
+async fn the_callback_with_the_start_cookie_connects(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    w.mock_tokens().await;
+    let started = start_response(&w).await;
+    let cookie = set_cookie(&started);
+    let pair = cookie.split(';').next().unwrap().to_string();
+    let body: Value = started.json().await.unwrap();
+    let state = query_of(body["data"]["auth_url"].as_str().unwrap())["state"].clone();
+    let response = w
+        .callback_response(&format!("code=c&state={state}"), Some(&pair))
+        .await;
+    assert_eq!(
+        location_of(&response),
+        w.connections_url("google=connected")
+    );
+    assert_eq!(w.count("google_connections").await, 1);
+}
+
+#[sqlx::test]
+async fn a_callback_without_the_cookie_fails_and_stores_nothing(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    w.mock_tokens().await;
+    let state = w.new_state().await;
+    let response = w
+        .callback_response(&format!("code=c&state={state}"), None)
+        .await;
+    assert_eq!(response.status(), 302);
+    assert!(location_of(&response).ends_with("google=error&reason=invalid_state"));
+    assert_eq!(w.count("google_connections").await, 0);
+    assert_eq!(w.token_calls().await, 0, "Google is not asked");
+    assert_eq!(
+        w.count("oauth_states").await,
+        1,
+        "not used up by a stranger"
+    );
+}
+
+#[sqlx::test]
+async fn a_callback_with_another_browsers_nonce_fails_and_stores_nothing(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    w.mock_tokens().await;
+    let state = w.new_state().await;
+    for cookie in [
+        format!("{OAUTH_COOKIE}=some-other-browsers-nonce"),
+        format!("{OAUTH_COOKIE}="),
+        format!("other=1; {OAUTH_COOKIE}=x"),
+        format!("{OAUTH_COOKIE}={NONCE}x"),
+    ] {
+        let response = w
+            .callback_response(&format!("code=c&state={state}"), Some(&cookie))
+            .await;
+        assert!(
+            location_of(&response).ends_with("google=error&reason=invalid_state"),
+            "{cookie}: {}",
+            location_of(&response)
+        );
+    }
+    assert_eq!(w.count("google_connections").await, 0);
+    assert_eq!(w.token_calls().await, 0);
+    // The victim's own browser still works afterwards.
+    let ok = w
+        .callback_response(
+            &format!("code=c&state={state}"),
+            Some(&format!("a=b; {OAUTH_COOKIE}={NONCE}; c=d")),
+        )
+        .await;
+    assert_eq!(location_of(&ok), w.connections_url("google=connected"));
+}
+
+#[sqlx::test]
+async fn a_state_with_no_stored_nonce_is_invalid(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    w.mock_tokens().await;
+    let state = w.new_state().await;
+    sqlx::query("UPDATE oauth_states SET nonce_hash = NULL WHERE id = $1")
+        .bind(state)
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    let (_, location) = w.callback(&format!("code=c&state={state}")).await;
+    assert!(location.ends_with("google=error&reason=invalid_state"));
+    assert_eq!(w.count("google_connections").await, 0);
+    assert_eq!(w.token_calls().await, 0);
+}
+
+#[sqlx::test]
+async fn every_callback_response_clears_the_cookie(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    w.mock_tokens().await;
+    let state = w.new_state().await;
+    let good = format!("{OAUTH_COOKIE}={NONCE}");
+    let cases = [
+        ("code=c&state=not-a-uuid".to_string(), None),
+        (format!("code=c&state={state}"), None),
+        (format!("state={state}"), Some(good.clone())),
+        (format!("code=c&state={state}"), Some(good)),
+    ];
+    for (query, cookie) in cases {
+        let response = w.callback_response(&query, cookie.as_deref()).await;
+        let cleared = set_cookie(&response);
+        assert!(
+            cleared.starts_with("margincite_oauth=;"),
+            "{query}: {cleared}"
+        );
+        for attribute in ["Max-Age=0", "Path=/api/v1/oauth/google", "HttpOnly"] {
+            assert!(cleared.contains(attribute), "{attribute} in {cleared}");
+        }
+    }
+}
+
 // ---------------------------------------------------------------- callback
 
 #[sqlx::test]
@@ -194,11 +387,13 @@ async fn a_state_that_does_not_match_its_workspace_is_refused(pool: PgPool) {
     let foreign_site = common::google::add_site(&w.pool, other, "https://other.example/").await;
     let state = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO oauth_states (id, workspace_id, site_id, provider) VALUES ($1, $2, $3, 'google')",
+        "INSERT INTO oauth_states (id, workspace_id, site_id, provider, nonce_hash)
+         VALUES ($1, $2, $3, 'google', $4)",
     )
     .bind(state)
     .bind(w.workspace_id)
     .bind(foreign_site)
+    .bind(hash_nonce(NONCE))
     .execute(&w.pool)
     .await
     .unwrap();

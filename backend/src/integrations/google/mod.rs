@@ -9,3 +9,4 @@ pub mod search;
 pub mod sync;
 
 pub use client::{GoogleClient, GoogleHosts};
+pub use oauth::hash_nonce;

@@ -12,6 +12,77 @@ pub const PROVIDER: &str = "google";
 /// A sign-in must come back within this long.
 pub const STATE_MINUTES: i64 = 10;
 
+/// The cookie that ties a sign-in to the browser that started it.
+pub const COOKIE_NAME: &str = "margincite_oauth";
+const COOKIE_PATH: &str = "/api/v1/oauth/google";
+const NONCE_BYTES: usize = 32;
+
+/// A fresh browser nonce: 32 bytes from the system CSPRNG, base64url.
+pub fn new_nonce() -> String {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    use chacha20poly1305::aead::Generate;
+    let bytes: [u8; NONCE_BYTES] = chacha20poly1305::Key::generate().into();
+    URL_SAFE_NO_PAD.encode(bytes)
+}
+
+/// What is stored in place of the nonce: SHA-256, base64url.
+pub fn hash_nonce(nonce: &str) -> String {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    use base64::Engine;
+    use sha2::{Digest, Sha256};
+    URL_SAFE_NO_PAD.encode(Sha256::digest(nonce.as_bytes()))
+}
+
+/// The `Set-Cookie` value that hands the nonce to the browser. `Secure` only
+/// when the app is served over https.
+pub fn nonce_cookie(nonce: &str, public_base_url: &Url) -> String {
+    let secure = if public_base_url.scheme() == "https" {
+        "; Secure"
+    } else {
+        ""
+    };
+    format!(
+        "{COOKIE_NAME}={nonce}; Path={COOKIE_PATH}; HttpOnly; SameSite=Lax; Max-Age={}{secure}",
+        STATE_MINUTES * 60
+    )
+}
+
+/// The `Set-Cookie` value that removes the nonce.
+pub fn clear_cookie(public_base_url: &Url) -> String {
+    let secure = if public_base_url.scheme() == "https" {
+        "; Secure"
+    } else {
+        ""
+    };
+    format!("{COOKIE_NAME}=; Path={COOKIE_PATH}; HttpOnly; SameSite=Lax; Max-Age=0{secure}")
+}
+
+/// The nonce from the request's `Cookie` headers, if there is one.
+pub fn nonce_from_cookies(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get_all(axum::http::header::COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .find(|(name, _)| *name == COOKIE_NAME)
+        .map(|(_, value)| value.to_string())
+}
+
+/// Whether the browser's nonce is the one this sign-in started with, in
+/// constant time. A state without a stored hash never matches.
+pub fn nonce_matches(stored_hash: Option<&str>, browser_nonce: Option<&str>) -> bool {
+    use subtle::ConstantTimeEq;
+    match (stored_hash, browser_nonce) {
+        (Some(stored), Some(nonce)) => {
+            let given = hash_nonce(nonce);
+            stored.as_bytes().ct_eq(given.as_bytes()).into()
+        }
+        _ => false,
+    }
+}
+
 /// Where Google sends people back. Register exactly this address with the
 /// OAuth client. Never ends with a slash twice.
 pub fn redirect_uri(public_base_url: &Url) -> String {
