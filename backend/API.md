@@ -165,6 +165,21 @@ A sync runs as a `google_sync` job: a crawl finishing, a property being chosen, 
 
 New checks (they are `not_run` without Search Console data): `search_low_ctr`, `search_striking_distance`, `search_no_impressions`. `keyword_cannibalization` also reads the data. Page addresses are matched after the crawler's URL normalisation.
 
+## Bing Webmaster Tools
+
+Needs only `MARGINCITE_SECRET_KEY` on the server (422 with a plain message otherwise). The person pastes an API key from Bing Webmaster Tools, Settings, API access. It is stored encrypted and is never returned or logged; it travels to Bing as the `apikey` query parameter, so request addresses are never logged either.
+
+`Connection = { status: "not_connected" | "connected" | "needs_reconnecting", site_url: string | null, synced_at: string | null, error: string | null }`
+
+- `GET /sites/{id}/integrations/bing` → `Connection`
+- `PUT /sites/{id}/integrations/bing` with `{ "api_key": string, "site_url": string }` → `Connection`, and starts a sync. `site_url` must be http(s), carry no credentials and have the site's host (a leading `www.` is ignored on both sides), else 422. The key is checked with Bing's `GetUserSites`: 422 `"Bing did not accept that API key. ..."` when Bing refuses it, 422 `"That site is not in this Bing Webmaster Tools account. ..."` when the account does not list that address (compared apart from case and a trailing slash; the address is stored as Bing lists it), 502 when Bing cannot be reached. Connecting again replaces the key; a different `site_url` drops the old rows.
+- `POST /sites/{id}/integrations/bing/sync` → 202 `Connection`. 422 unless `connected`. At most one sync waits per site.
+- `DELETE /sites/{id}/integrations/bing` → `Connection` (always `not_connected`). Deletes the key and every synced row.
+- `GET /sites/{id}/backlinks?page&limit` → paged `[{ target_url, count }]`, most linked first. Empty when not connected.
+- `GET /sites/{id}/backlinks/sources?target_url=` → `[{ source_url, anchor_text }]` for one of the 10 most linked pages (others have none). `target_url` is required (422). Empty when unknown.
+
+A sync runs as a `bing_sync` job: connecting, "Sync now" and a weekly schedule each queue one. It reads `GetLinkCounts` page by page (0-based; it stops at an empty page, a page with nothing new, or after 20 pages), then `GetUrlLinks` page 0 for the 10 most linked pages (at most 100 links each), and replaces the stored rows in one transaction. 401 or 403 (or a 400 that names the key) marks the connection `needs_reconnecting` and schedules nothing; 429, 5xx and unreachable fail the job so the queue retries it, and after the last try the connection keeps a plain `error` and the next weekly sync is still scheduled. Bing's answers are read defensively: field names match in any case, counts may be text, `{"d": ...}` is optional, and rows without a page address are skipped (the field names that could not be mapped are logged, never values).
+
 ## Metrics
 
 - `GET /sites/{id}/metrics` →
@@ -186,4 +201,5 @@ New checks (they are `not_run` without Search Console data): `search_low_ctr`, `
   - `site_health`: `score` is the latest completed crawl's score, `previous` the next older scored crawl's, `history` the last 12 completed crawls that have a score, oldest first (`at` is when the crawl finished).
   - `organic`: from Search Console, last 28 days against the 28 before. `clicks` and `impressions` are the sum of the daily series over the 28 days ending on its latest day. `keywords` is the distinct queries with impressions and `avg_position` is averaged by impressions. `daily` is up to 90 days, oldest first, `date` as `YYYY-MM-DD`. The previous values come from the same daily series. Hidden (anonymised) queries are in the daily totals but not in `keywords` or `avg_position`.
   - `visibility`: the share of the site's target keywords whose average position (over every page, weighted by impressions) is 10 or better, rounded to one decimal. `keywords` is how many target keywords there are. A keyword Search Console never showed counts as not in the top ten.
-  - `ai_visibility` and `backlinks` are always `null` with their reasons until those integrations are added ("Run an AI visibility check to see this.", "Connect Bing Webmaster Tools to see backlinks.").
+  - `backlinks`: from Bing Webmaster Tools. `total` is the sum of the link counts, `linked_pages` the number of linked pages, `top_pages` the five most linked, `synced_at` the last sync. `null` with a `reason` when Bing is not connected ("Connect Bing Webmaster Tools to see backlinks."), needs reconnecting, or has not finished its first sync. A synced site with no links is `0`, not `null`.
+  - `ai_visibility` is always `null` with its reason until that integration is added ("Run an AI visibility check to see this.").

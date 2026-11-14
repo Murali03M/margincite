@@ -1,4 +1,5 @@
-//! Backlinks. Nothing feeds it yet: it reports why it is empty.
+//! Backlinks, from Bing Webmaster Tools: the sum of link counts, how many
+//! pages are linked to and the five most linked.
 
 use serde::Serialize;
 use sqlx::PgPool;
@@ -7,8 +8,12 @@ use uuid::Uuid;
 
 use super::Block;
 use crate::error::AppError;
+use crate::integrations::bing::repo;
 
 const NOT_CONNECTED: &str = "Connect Bing Webmaster Tools to see backlinks.";
+const NEEDS_RECONNECTING: &str =
+    "Bing no longer accepts this API key. Connect Bing Webmaster Tools again.";
+const WAITING: &str = "Bing Webmaster Tools is connected. The first sync has not finished yet.";
 
 #[derive(Debug, Serialize)]
 pub struct LinkedPage {
@@ -40,10 +45,29 @@ impl Block for Backlinks {
     }
 }
 
-pub async fn load(
-    _pool: &PgPool,
-    _workspace_id: Uuid,
-    _site_id: Uuid,
-) -> Result<Backlinks, AppError> {
-    Ok(Backlinks::unavailable(NOT_CONNECTED))
+pub async fn load(pool: &PgPool, workspace_id: Uuid, site_id: Uuid) -> Result<Backlinks, AppError> {
+    let Some(connection) = repo::get_connection(pool, workspace_id, site_id).await? else {
+        return Ok(Backlinks::unavailable(NOT_CONNECTED));
+    };
+    if connection.status != "connected" {
+        return Ok(Backlinks::unavailable(NEEDS_RECONNECTING));
+    }
+    let Some(synced_at) = connection.synced_at else {
+        return Ok(Backlinks::unavailable(WAITING));
+    };
+    let (total, linked_pages, top) = repo::summary(pool, workspace_id, site_id).await?;
+    Ok(Backlinks {
+        total: Some(total),
+        linked_pages: Some(linked_pages),
+        top_pages: top
+            .into_iter()
+            .map(|row| LinkedPage {
+                url: row.target_url,
+                count: row.count,
+            })
+            .collect(),
+        source: "bing",
+        synced_at: Some(synced_at),
+        reason: None,
+    })
 }

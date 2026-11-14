@@ -20,6 +20,7 @@ pub mod workspaces;
 
 use auth::{Authenticator, DevTokenAuthenticator};
 use config::Config;
+use integrations::bing::BingClient;
 use integrations::google::{GoogleClient, GoogleHosts};
 
 #[derive(Clone)]
@@ -28,6 +29,8 @@ pub struct AppState {
     pub config: Arc<Config>,
     /// Talks to Google. Tests swap in one that points at a mock.
     pub google: Arc<GoogleClient>,
+    /// Talks to Bing Webmaster Tools. Tests swap in one that points at a mock.
+    pub bing: Arc<BingClient>,
     pub(crate) auth: Arc<dyn Authenticator>,
     /// Counts every request by the caller's address.
     pub(crate) limiter: Arc<http::RateLimiter>,
@@ -45,6 +48,7 @@ impl AppState {
             pool,
             config,
             google: Arc::new(GoogleClient::new(GoogleHosts::production())),
+            bing: Arc::new(BingClient::production()),
             auth,
             limiter: Arc::new(http::RateLimiter::new(120)),
             workspace_limiter: Arc::new(http::RateLimiter::new(120)),
@@ -56,6 +60,14 @@ impl AppState {
     /// The same state talking to different Google hosts. For tests.
     pub fn with_google(mut self, hosts: GoogleHosts) -> Self {
         self.google = Arc::new(GoogleClient::new(hosts));
+        self
+    }
+}
+
+impl AppState {
+    /// The same state talking to a different Bing address. For tests.
+    pub fn with_bing(mut self, base_url: &str) -> Self {
+        self.bing = Arc::new(BingClient::new(base_url));
         self
     }
 }

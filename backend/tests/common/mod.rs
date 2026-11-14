@@ -48,16 +48,32 @@ pub async fn spawn_app(pool: PgPool) -> TestApp {
 /// Like `spawn_app`, with extra environment settings.
 #[allow(dead_code)]
 pub async fn spawn_app_with(pool: PgPool, extra: &[(&str, &str)]) -> TestApp {
-    spawn(pool, extra, None).await
+    spawn(pool, extra, None, None).await
 }
 
 /// Like `spawn_app_with`, with Google's three hosts replaced.
 #[allow(dead_code)]
 pub async fn spawn_app_google(pool: PgPool, extra: &[(&str, &str)], hosts: GoogleHosts) -> TestApp {
-    spawn(pool, extra, Some(hosts)).await
+    spawn(pool, extra, Some(hosts), None).await
 }
 
-async fn spawn(pool: PgPool, extra: &[(&str, &str)], hosts: Option<GoogleHosts>) -> TestApp {
+/// Like `spawn_app_google`, with Bing Webmaster Tools' address replaced too.
+#[allow(dead_code)]
+pub async fn spawn_app_mocked(
+    pool: PgPool,
+    extra: &[(&str, &str)],
+    hosts: GoogleHosts,
+    bing_base: String,
+) -> TestApp {
+    spawn(pool, extra, Some(hosts), Some(bing_base)).await
+}
+
+async fn spawn(
+    pool: PgPool,
+    extra: &[(&str, &str)],
+    hosts: Option<GoogleHosts>,
+    bing_base: Option<String>,
+) -> TestApp {
     let config = Arc::new(test_config(extra));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -66,6 +82,9 @@ async fn spawn(pool: PgPool, extra: &[(&str, &str)], hosts: Option<GoogleHosts>)
     let mut state = AppState::new(pool, config);
     if let Some(hosts) = hosts {
         state = state.with_google(hosts);
+    }
+    if let Some(base) = bing_base {
+        state = state.with_bing(&base);
     }
     tokio::spawn(async move {
         axum::serve(listener, service(state))
@@ -82,5 +101,7 @@ async fn spawn(pool: PgPool, extra: &[(&str, &str)], hosts: Option<GoogleHosts>)
     }
 }
 
+#[allow(dead_code)]
+pub mod bing;
 #[allow(dead_code)]
 pub mod google;

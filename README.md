@@ -29,3 +29,13 @@ Connecting Search Console adds organic traffic, keyword positions, Visibility an
 Google limits refresh tokens for apps whose consent screen is in **Testing** to about 7 days. When one expires the connection shows **needs reconnecting**; connect again and the property is kept. Moving the consent screen to **In production** avoids the weekly reconnect.
 
 The client ID and secret and the encrypted token never leave the server: no endpoint returns them and they are not logged.
+
+### Bing Webmaster Tools backlinks (optional)
+
+Connecting Bing adds the Backlinks number: how many links point at the site, how many pages they point at, and the most linked pages. It needs only `MARGINCITE_SECRET_KEY` (step 1 above); the API key is pasted into the app, not into `backend/.env`.
+
+1. Add and verify the site in [Bing Webmaster Tools](https://www.bing.com/webmasters).
+2. In Bing Webmaster Tools open **Settings**, then **API access**, and generate an API key.
+3. Connect with `PUT /api/v1/sites/{id}/integrations/bing` and `{ "api_key": "...", "site_url": "https://example.com/" }` (the address exactly as Bing lists it). The web app does not have a Bing screen yet. The first sync starts at once and then runs weekly.
+
+The key is stored encrypted, is never returned by any endpoint and is not logged. If Bing stops accepting it the connection shows **needs reconnecting**; paste a new key.

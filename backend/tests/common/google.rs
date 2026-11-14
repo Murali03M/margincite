@@ -9,7 +9,7 @@ use uuid::Uuid;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::{spawn_app_google, TestApp, GOOGLE_SETTINGS, SECRET_KEY};
+use super::{spawn_app_mocked, TestApp, GOOGLE_SETTINGS, SECRET_KEY};
 
 pub const REFRESH_TOKEN: &str = "refresh-token-value-123";
 pub const ACCESS_TOKEN: &str = "access-token-value-456";
@@ -42,6 +42,11 @@ pub fn hosts(mock: &MockServer) -> GoogleHosts {
     }
 }
 
+/// Bing Webmaster Tools' address in tests: a path on the same mock server.
+pub fn bing_base(mock: &MockServer) -> String {
+    format!("{}/bing/", mock.uri())
+}
+
 pub fn secrets() -> Secrets {
     Secrets::from_base64(SECRET_KEY).unwrap()
 }
@@ -53,7 +58,7 @@ impl GoogleWorld {
 
     pub async fn with_settings(pool: PgPool, settings: &[(&str, &str)]) -> GoogleWorld {
         let mock = MockServer::start().await;
-        let app = spawn_app_google(pool.clone(), settings, hosts(&mock)).await;
+        let app = spawn_app_mocked(pool.clone(), settings, hosts(&mock), bing_base(&mock)).await;
         let workspace_id = workspace_of(&app, "test-token").await;
         let site_id = add_site(&pool, workspace_id, "https://example.com/").await;
         GoogleWorld {

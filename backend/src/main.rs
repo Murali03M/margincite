@@ -4,6 +4,7 @@ use margincite::config::Config;
 use margincite::crawl::client::{CrawlClient, Network};
 use margincite::crawl::render::{ChromeRenderer, NoRenderer, Renderer};
 use margincite::crawl::runner::{CrawlDeps, CrawlJob, CrawlSettings};
+use margincite::integrations::bing::sync::BingSyncJob;
 use margincite::integrations::google::sync::GoogleSyncJob;
 use margincite::jobs::worker::{self, JobHandler};
 use margincite::{service, AppState};
@@ -100,6 +101,11 @@ async fn run_worker(state: AppState, shutdown: CancellationToken) {
             state.pool.clone(),
             state.config.clone(),
             state.google.clone(),
+        )),
+        Arc::new(BingSyncJob::new(
+            state.pool.clone(),
+            state.config.clone(),
+            state.bing.clone(),
         )),
     ];
     worker::run(state.pool, handlers, shutdown).await;
