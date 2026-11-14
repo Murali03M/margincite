@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use margincite::ai::run::AiRunJob;
 use margincite::config::Config;
 use margincite::crawl::client::{CrawlClient, Network};
 use margincite::crawl::render::{ChromeRenderer, NoRenderer, Renderer};
@@ -107,6 +108,7 @@ async fn run_worker(state: AppState, shutdown: CancellationToken) {
             state.config.clone(),
             state.bing.clone(),
         )),
+        Arc::new(AiRunJob::new(state.pool.clone(), state.engines.clone())),
     ];
     worker::run(state.pool, handlers, shutdown).await;
 }

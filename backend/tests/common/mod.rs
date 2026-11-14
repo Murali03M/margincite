@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use margincite::ai::engines::EngineBases;
 use margincite::config::Config;
 use margincite::integrations::google::GoogleHosts;
 use margincite::{service, AppState};
@@ -25,6 +26,38 @@ pub const GOOGLE_SETTINGS: &[(&str, &str)] = &[
     ("GOOGLE_CLIENT_SECRET", "test-client-secret"),
 ];
 
+/// Keys for all four AI engines. They are fake and easy to search for.
+#[allow(dead_code)]
+pub const ENGINE_SETTINGS: &[(&str, &str)] = &[
+    ("ANTHROPIC_API_KEY", "sk-ant-secret-KEY-111"),
+    ("OPENAI_API_KEY", "sk-openai-secret-KEY-222"),
+    ("PERPLEXITY_API_KEY", "pplx-secret-KEY-333"),
+    ("GEMINI_API_KEY", "gem-secret-KEY-444"),
+];
+
+/// Engine addresses that nothing listens on, so a test that forgets to mock
+/// an engine fails instead of reaching a real service.
+pub fn dead_engine_bases() -> EngineBases {
+    let dead = "http://127.0.0.1:9".to_string();
+    EngineBases {
+        claude: dead.clone(),
+        openai: dead.clone(),
+        perplexity: dead.clone(),
+        gemini: dead,
+    }
+}
+
+/// The four engines as path prefixes on one mock server.
+#[allow(dead_code)]
+pub fn engine_bases(mock_root: &str) -> EngineBases {
+    EngineBases {
+        claude: format!("{mock_root}/claude"),
+        openai: format!("{mock_root}/openai"),
+        perplexity: format!("{mock_root}/perplexity"),
+        gemini: format!("{mock_root}/gemini"),
+    }
+}
+
 /// The config a test app runs with, plus these extra settings.
 pub fn test_config(extra: &[(&str, &str)]) -> Config {
     Config::from_env(|key| match key {
@@ -48,13 +81,13 @@ pub async fn spawn_app(pool: PgPool) -> TestApp {
 /// Like `spawn_app`, with extra environment settings.
 #[allow(dead_code)]
 pub async fn spawn_app_with(pool: PgPool, extra: &[(&str, &str)]) -> TestApp {
-    spawn(pool, extra, None, None).await
+    spawn(pool, extra, None, None, dead_engine_bases()).await
 }
 
 /// Like `spawn_app_with`, with Google's three hosts replaced.
 #[allow(dead_code)]
 pub async fn spawn_app_google(pool: PgPool, extra: &[(&str, &str)], hosts: GoogleHosts) -> TestApp {
-    spawn(pool, extra, Some(hosts), None).await
+    spawn(pool, extra, Some(hosts), None, dead_engine_bases()).await
 }
 
 /// Like `spawn_app_google`, with Bing Webmaster Tools' address replaced too.
@@ -65,7 +98,11 @@ pub async fn spawn_app_mocked(
     hosts: GoogleHosts,
     bing_base: String,
 ) -> TestApp {
-    spawn(pool, extra, Some(hosts), Some(bing_base)).await
+    // The mock server's root is the Bing base without its `/bing/` path; the
+    // engines live under it too.
+    let root = bing_base.trim_end_matches("/bing/").to_string();
+    let engines = engine_bases(&root);
+    spawn(pool, extra, Some(hosts), Some(bing_base), engines).await
 }
 
 async fn spawn(
@@ -73,13 +110,15 @@ async fn spawn(
     extra: &[(&str, &str)],
     hosts: Option<GoogleHosts>,
     bing_base: Option<String>,
+    engines: EngineBases,
 ) -> TestApp {
     let config = Arc::new(test_config(extra));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind test server");
     let addr = listener.local_addr().expect("local addr");
-    let mut state = AppState::new(pool, config);
+    let mut state =
+        AppState::new(pool, config).with_engines(&engines, std::time::Duration::from_secs(10));
     if let Some(hosts) = hosts {
         state = state.with_google(hosts);
     }
@@ -105,3 +144,6 @@ async fn spawn(
 pub mod bing;
 #[allow(dead_code)]
 pub mod google;
+
+#[allow(dead_code)]
+pub mod ai;

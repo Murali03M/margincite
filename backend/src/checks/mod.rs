@@ -1,6 +1,7 @@
 //! Checks are pure rules: a crawl's pages in, findings out.
 
 pub mod ai;
+pub mod ai_answers;
 pub mod availability;
 pub mod catalog;
 pub mod content;
@@ -17,6 +18,7 @@ pub fn run_all(ctx: &CrawlContext) -> Vec<Finding> {
     let mut findings = [
         technical::run(ctx),
         ai::run(ctx),
+        ai_answers::run(ctx),
         content::run(ctx),
         keywords::run(ctx),
         search::run(ctx),

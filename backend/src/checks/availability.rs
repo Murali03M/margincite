@@ -6,16 +6,17 @@ use uuid::Uuid;
 use super::catalog::Available;
 use crate::error::AppError;
 
-/// Reads what the site has right now. AI visibility has no data yet, so only
-/// target keywords and Search Console count here.
+/// Reads what the site has right now: target keywords, synced Search Console
+/// data, and a completed AI visibility run.
 pub async fn load<'e>(
     db: impl PgExecutor<'e>,
     workspace_id: Uuid,
     site_id: Uuid,
 ) -> Result<Available, AppError> {
-    let (keywords, search_console): (bool, bool) = sqlx::query_as(concat!(
+    let (keywords, search_console, ai_run): (bool, bool, bool) = sqlx::query_as(concat!(
         "SELECT EXISTS(SELECT 1 FROM site_keywords WHERE workspace_id = $1 AND site_id = $2), ",
-        crate::search_console_has_data_sql!()
+        crate::search_console_has_data_sql!(),
+        ", EXISTS(SELECT 1 FROM ai_runs WHERE workspace_id = $1 AND site_id = $2 AND status = 'completed')"
     ))
     .bind(workspace_id)
     .bind(site_id)
@@ -25,6 +26,6 @@ pub async fn load<'e>(
     Ok(Available {
         keywords,
         search_console,
-        ai_run: false,
+        ai_run,
     })
 }

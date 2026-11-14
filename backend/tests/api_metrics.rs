@@ -317,3 +317,66 @@ async fn another_workspaces_site_is_404(pool: PgPool) {
         .await;
     assert_eq!(status, 404);
 }
+
+/// Everything connected: a crawl, Search Console with keywords, Bing and an AI run.
+async fn fully_connected(pool: PgPool) -> GoogleWorld {
+    use common::ai::Q1;
+    let w = GoogleWorld::with_ai(pool).await;
+    w.crawl(&[("https://example.com/", true)]).await;
+    w.add_keyword("blue widgets").await;
+    w.connect(PROPERTY).await;
+    mark_synced(&w).await;
+    w.seed_rows(&[("blue widgets", "https://example.com/a", 10, 100, 4.0)])
+        .await;
+    seed_daily(&w, &[(3, 10, 200)]).await;
+    seed_previous(&w, 4, 100, 1).await;
+    w.insert_bing("connected").await;
+    sqlx::query("UPDATE bing_connections SET synced_at = now()")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO backlink_targets (workspace_id, site_id, target_url, count) VALUES ($1, $2, 'https://example.com/', 7)",
+    )
+    .bind(w.workspace_id)
+    .bind(w.site_id)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    w.put_ai_settings("Acme", &[], &[]).await;
+    w.add_prompt(Q1).await;
+    w.mock_engines("Acme is the answer.", &[], None).await;
+    w.run_to_end().await;
+    w
+}
+
+#[sqlx::test]
+async fn a_fully_connected_site_returns_every_number(pool: PgPool) {
+    let w = fully_connected(pool).await;
+    let data = metrics(&w).await;
+    assert!(data["site_health"]["score"].is_i64());
+    assert_eq!(data["ai_visibility"]["percent"], 100.0);
+    assert_eq!(data["ai_visibility"]["answers"], 4);
+    assert_eq!(data["visibility"]["percent"], 100.0);
+    assert_eq!(data["organic"]["clicks"], 10);
+    assert_eq!(data["backlinks"]["total"], 7);
+    for block in ["site_health", "ai_visibility", "visibility", "organic", "backlinks"] {
+        assert!(data[block]["reason"].is_null(), "{block}: {}", data[block]);
+    }
+}
+
+#[sqlx::test]
+async fn the_ai_block_failing_does_not_fail_the_others(pool: PgPool) {
+    let w = fully_connected(pool).await;
+    sqlx::query("DROP TABLE ai_answers CASCADE")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    let data = metrics(&w).await;
+    assert_eq!(data["ai_visibility"]["reason"], FAILED);
+    assert!(data["ai_visibility"]["percent"].is_null());
+    assert_eq!(data["ai_visibility"]["engines"], json!([]));
+    assert_eq!(data["organic"]["clicks"], 10);
+    assert_eq!(data["backlinks"]["total"], 7);
+    assert!(data["site_health"]["score"].is_i64());
+}

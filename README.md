@@ -39,3 +39,20 @@ Connecting Bing adds the Backlinks number: how many links point at the site, how
 3. Connect with `PUT /api/v1/sites/{id}/integrations/bing` and `{ "api_key": "...", "site_url": "https://example.com/" }` (the address exactly as Bing lists it). The web app does not have a Bing screen yet. The first sync starts at once and then runs weekly.
 
 The key is stored encrypted, is never returned by any endpoint and is not logged. If Bing stops accepting it the connection shows **needs reconnecting**; paste a new key.
+
+### AI visibility (optional)
+
+AI Visibility and Mentions show how often AI assistants mention or cite the site when asked the questions your customers ask. It works with any one of four engines; each is optional and is turned on by a key in `backend/.env`:
+
+| Engine | Key | Model setting (default) |
+|---|---|---|
+| Claude | `ANTHROPIC_API_KEY` | `CLAUDE_MODEL` (`claude-opus-5-5`) |
+| ChatGPT | `OPENAI_API_KEY` | `OPENAI_MODEL` (`gpt-5.6`) |
+| Perplexity | `PERPLEXITY_API_KEY` | `PERPLEXITY_MODEL` (`sonar`) |
+| Gemini | `GEMINI_API_KEY` | `GEMINI_MODEL` (`gemini-3.5-flash`) |
+
+Restart the backend after changing them. The keys stay on the server: they are not stored in the database, not returned by any endpoint and not logged. Question suggestions use Claude, so they need `ANTHROPIC_API_KEY`.
+
+Then add the questions (up to 25 per site, 10 to 300 characters) and the brand name, aliases and competitor domains to look for, and start a run (`POST /api/v1/sites/{id}/ai/runs`; the web app does not have a screen for it yet). A site can start 3 runs a day; once it has questions and an engine, a run also happens every week.
+
+**What a run costs.** A run sends one request per question per engine: questions × engines requests, for example 10 questions on 4 engines is 40 requests. You pay each provider at its own rates for the tokens. Claude answers use web search, which Anthropic bills at $10 per 1,000 searches on top of tokens, and a Claude answer may search up to 5 times (so 10 questions can add up to about $0.50 of search). Keep a small set of questions while you are trying it out, and leave out any engine you do not need.

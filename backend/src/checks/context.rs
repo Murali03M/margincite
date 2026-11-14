@@ -158,6 +158,27 @@ impl SearchData {
     }
 }
 
+/// One engine's answer to one question, as the checks see it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AiAnswerView {
+    pub prompt: String,
+    pub engine: String,
+    pub mentioned: bool,
+    pub cited: bool,
+    /// The engine gave no answer (an error, a refusal, a timeout).
+    pub failed: bool,
+    /// The domains the answer cited, each once, in citation order.
+    pub cited_domains: Vec<String>,
+    pub competitors: Vec<String>,
+}
+
+/// The answers of the latest completed AI visibility run, for the questions
+/// still on the list.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AiData {
+    pub answers: Vec<AiAnswerView>,
+}
+
 /// Everything a crawl found, loaded once and read by every check.
 #[derive(Debug, Clone)]
 pub struct CrawlContext {
@@ -169,6 +190,10 @@ pub struct CrawlContext {
     pub keywords: Vec<KeywordTarget>,
     /// `None` until Search Console is connected and has synced.
     pub search: Option<SearchData>,
+    /// `None` until an AI visibility run has completed.
+    pub ai: Option<AiData>,
+    /// The site's host, without `www.`.
+    pub site_host: String,
 }
 
 impl CrawlContext {
@@ -270,6 +295,8 @@ pub mod fixtures {
             pages,
             keywords: vec![],
             search: None,
+            ai: None,
+            site_host: "example.com".into(),
         }
     }
 }

@@ -559,9 +559,14 @@ pub async fn load_context(
     workspace_id: Uuid,
     crawl_id: Uuid,
 ) -> Result<CrawlContext, AppError> {
-    let (root, robots_txt, sitemap_found, site_id): (String, Option<String>, bool, Uuid) =
-        sqlx::query_as(
-        "SELECT s.root_url, c.robots_txt, c.sitemap_found, c.site_id
+    let (root, robots_txt, sitemap_found, site_id, site_host): (
+        String,
+        Option<String>,
+        bool,
+        Uuid,
+        String,
+    ) = sqlx::query_as(
+        "SELECT s.root_url, c.robots_txt, c.sitemap_found, c.site_id, s.host
          FROM crawls c JOIN sites s ON s.id = c.site_id AND s.workspace_id = c.workspace_id
          WHERE c.id = $1 AND c.workspace_id = $2",
     )
@@ -589,6 +594,8 @@ pub async fn load_context(
         keywords: keywords::targets(pool, workspace_id, site_id).await?,
         search: crate::integrations::google::search::load_search_data(pool, workspace_id, site_id)
             .await?,
+        ai: crate::ai::answers::load_ai_data(pool, workspace_id, site_id).await?,
+        site_host,
     })
 }
 

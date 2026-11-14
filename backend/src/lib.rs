@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use sqlx::PgPool;
 
+pub mod ai;
 pub mod auth;
 pub mod checks;
 pub mod config;
@@ -18,6 +19,7 @@ pub mod sites;
 pub mod suggestions;
 pub mod workspaces;
 
+use ai::engines::{EngineBases, Engines, ENGINE_TIMEOUT};
 use auth::{Authenticator, DevTokenAuthenticator};
 use config::Config;
 use integrations::bing::BingClient;
@@ -31,6 +33,8 @@ pub struct AppState {
     pub google: Arc<GoogleClient>,
     /// Talks to Bing Webmaster Tools. Tests swap in one that points at a mock.
     pub bing: Arc<BingClient>,
+    /// The AI engines that have a key. Tests swap in ones that point at a mock.
+    pub engines: Arc<Engines>,
     pub(crate) auth: Arc<dyn Authenticator>,
     /// Counts every request by the caller's address.
     pub(crate) limiter: Arc<http::RateLimiter>,
@@ -44,11 +48,17 @@ impl AppState {
             pool.clone(),
             config.dev_tokens.clone(),
         ));
+        let engines = Arc::new(Engines::new(
+            &config.engines,
+            &EngineBases::production(),
+            ENGINE_TIMEOUT,
+        ));
         Self {
             pool,
             config,
             google: Arc::new(GoogleClient::new(GoogleHosts::production())),
             bing: Arc::new(BingClient::production()),
+            engines,
             auth,
             limiter: Arc::new(http::RateLimiter::new(120)),
             workspace_limiter: Arc::new(http::RateLimiter::new(120)),
@@ -68,6 +78,15 @@ impl AppState {
     /// The same state talking to a different Bing address. For tests.
     pub fn with_bing(mut self, base_url: &str) -> Self {
         self.bing = Arc::new(BingClient::new(base_url));
+        self
+    }
+}
+
+impl AppState {
+    /// The same state asking AI engines at different addresses, with a
+    /// different timeout. For tests.
+    pub fn with_engines(mut self, bases: &EngineBases, timeout: std::time::Duration) -> Self {
+        self.engines = Arc::new(Engines::new(&self.config.engines, bases, timeout));
         self
     }
 }

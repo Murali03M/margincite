@@ -335,8 +335,15 @@ static CHECKS: &[CheckDef] = &[
         "Search Console reports no impressions for these sitemap pages in the last 28 days. This is an approximation: new pages and very specific pages may simply not have been shown yet.",
         "Check the page is linked from other pages, is not blocked, and answers a question people search for. Merge or remove it if it does not.",
     ), SEARCH),
+    needing(def(
+        "ai_not_mentioned", AI, 2, 3,
+        "Questions where AI assistants do not mention or cite your site",
+        "In the latest AI visibility check, none of the assistants asked this question mentioned your site or cited one of its pages in their answer. This is a sample of what assistants said on one day, and answers change from run to run.",
+        "Read the answers to see which sites were cited instead. Make sure a page on your site answers this question plainly, with the facts people look for, and that it is easy to find from your other pages.",
+    ), AI_RUN),
 ];
 
 const KEYWORDS: &[Need] = &[Need::Keywords];
 const SEARCH: &[Need] = &[Need::SearchConsole];
 const SEARCH_KEYWORDS: &[Need] = &[Need::Keywords, Need::SearchConsole];
+const AI_RUN: &[Need] = &[Need::AiRun];

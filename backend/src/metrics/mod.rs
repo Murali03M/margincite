@@ -3,8 +3,6 @@
 //!
 //! To fill a block, replace the body of its `load` function with the real
 //! query and return the block struct with its values set and `reason: None`.
-//! `ai` and `backlinks` are placeholders that report their "nothing yet"
-//! reason until their integrations exist.
 
 pub mod ai;
 pub mod backlinks;
