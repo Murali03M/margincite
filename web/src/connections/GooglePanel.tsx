@@ -53,10 +53,10 @@ function Connected({ siteId, status }: { siteId: string; status: GoogleStatus })
 
 	return (
 		<div className="grid gap-3">
-			<p className="text-sm text-slate-700">
-				Property <span className="break-all font-semibold">{status.property}</span>
+			<p className="text-sm text-ink-soft">
+				Property <span className="break-all font-medium">{status.property}</span>
 			</p>
-			<p className="text-xs text-slate-500">
+			<p className="text-xs text-ink-muted">
 				{status.synced_at ? `Last synced ${shortDate(status.synced_at)}.` : "Not synced yet."} Numbers are for the last 28 days and are about three days late.
 			</p>
 			{changing ? (
@@ -72,7 +72,7 @@ function Connected({ siteId, status }: { siteId: string; status: GoogleStatus })
 					<DisconnectButton busy={disconnect.isPending} error={disconnect.error} onConfirm={() => disconnect.mutate()} />
 				</div>
 			)}
-			{sync.isSuccess && <p role="status" className="text-xs font-semibold text-emerald-700">The sync has started. New numbers appear in a minute or two.</p>}
+			{sync.isSuccess && <p role="status" className="text-xs font-medium text-ink-soft">The sync has started. New numbers appear in a minute or two.</p>}
 			{sync.isError && (
 				<p role="alert" className="notice">
 					{errorMessage(sync.error)}
@@ -112,13 +112,13 @@ export function GooglePanel({ siteId, server }: { siteId: string; server: Integr
 				<StatusTag tone={status.data?.status === "connected" ? "course" : status.data?.status === "needs_reconnecting" ? "ink" : "line"}>
 					{status.data ? STATUS_WORDS[status.data.status] : "Checking"}
 				</StatusTag>
-				<p className="text-xs text-slate-500">Organic traffic, keywords and visibility, from Google.</p>
+				<p className="text-xs text-ink-muted">Organic traffic, keywords and visibility, from Google.</p>
 			</div>
 			{!server.secret_key_set && <MissingSettings names={["MARGINCITE_SECRET_KEY"]} why="It protects the stored Google token." />}
 			{!server.google.configured && (
 				<p className="notice">
 					Google sign-in is not set up yet. Add your Google client id and secret in{" "}
-					<Link to="/settings" className="font-semibold text-indigo-600">
+					<Link to="/settings" className="font-medium text-ink">
 						Settings
 					</Link>
 					, then come back to connect.

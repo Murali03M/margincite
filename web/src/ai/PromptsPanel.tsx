@@ -24,8 +24,8 @@ function Suggestions({ siteId, shown, onShown }: { siteId: string; shown: string
 	}
 
 	return (
-		<div className="grid gap-2 rounded-xl border border-indigo-100 bg-indigo-50/40 p-4">
-			<p className="text-xs font-semibold text-indigo-900">Suggested by Claude. Nothing is saved until you add it.</p>
+		<div className="grid gap-2 rounded-md border border-line bg-raised p-4">
+			<p className="text-xs font-medium text-ink">Suggested by Claude. Nothing is saved until you add it.</p>
 			<ul aria-label="Suggested questions" className="grid gap-2">
 				{shown.map((text) => (
 					<li key={text} className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -81,18 +81,18 @@ export function PromptsPanel({ siteId }: { siteId: string }) {
 
 	return (
 		<Panel title="Questions to ask">
-			<p className="text-xs text-slate-500">The questions your customers ask AI assistants. Each engine is asked all of them on every run.</p>
+			<p className="text-xs text-ink-muted">The questions your customers ask AI assistants. Each engine is asked all of them on every run.</p>
 			{prompts.isPending && <Loading label="Loading the questions…" />}
 			{prompts.isError && <ErrorState message={errorMessage(prompts.error)} onRetry={() => void prompts.refetch()} />}
 			{prompts.data &&
 				(prompts.data.length === 0 ? (
-					<p className="text-sm text-slate-600">No questions yet. Add one below, or ask Claude for ideas.</p>
+					<p className="text-sm text-ink-soft">No questions yet. Add one below, or ask Claude for ideas.</p>
 				) : (
 					<div className="grid gap-2">
-						<p className="text-xs font-semibold text-slate-500">
+						<p className="text-xs font-medium text-ink-muted">
 							{prompts.data.length} of {LIMIT} questions
 						</p>
-						<ul aria-label="Questions" className="divide-y divide-slate-100">
+						<ul aria-label="Questions" className="divide-y divide-line">
 							{prompts.data.map((prompt) => (
 								<li key={prompt.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm first:pt-0 last:pb-0">
 									<span className="min-w-0 break-words">{prompt.text}</span>

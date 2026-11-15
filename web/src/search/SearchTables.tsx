@@ -18,7 +18,7 @@ const SORTS = [
 const percent = (ctr: number) => `${(ctr * 100).toFixed(1)}%`;
 
 const queryColumns: Column<SearchQuery>[] = [
-	{ header: "Query", cell: (row) => <span className="break-words font-semibold text-slate-900">{row.query}</span> },
+	{ header: "Query", cell: (row) => <span className="break-words font-medium text-ink">{row.query}</span> },
 	{ header: "Clicks", numeric: true, cell: (row) => formatNumber(row.clicks) },
 	{ header: "Impressions", numeric: true, cell: (row) => formatNumber(row.impressions) },
 	{ header: "CTR", numeric: true, cell: (row) => percent(row.ctr) },
@@ -74,7 +74,7 @@ export function SearchTables({ siteId }: { siteId: string }) {
 		<div className="grid gap-8">
 			<section className="grid gap-4">
 				<div className="flex flex-wrap items-end justify-between gap-3">
-					<h3 className="text-base font-bold text-slate-900">Top queries</h3>
+					<h3 className="text-sm font-medium text-ink">Top queries</h3>
 					<SelectField
 						label="Sort queries by"
 						value={sort}
@@ -88,7 +88,7 @@ export function SearchTables({ siteId }: { siteId: string }) {
 				<ListBody result={queries} empty="No queries yet" caption="Top queries" columns={queryColumns} rowKey={(row) => row.query} onPage={setQueryPage} />
 			</section>
 			<section className="grid gap-4">
-				<h3 className="text-base font-bold text-slate-900">Top pages</h3>
+				<h3 className="text-sm font-medium text-ink">Top pages</h3>
 				<ListBody result={pages} empty="No pages yet" caption="Top pages" columns={pageColumns} rowKey={(row) => row.url} onPage={setPagesPage} />
 			</section>
 		</div>

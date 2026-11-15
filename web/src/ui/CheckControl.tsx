@@ -53,7 +53,7 @@ export function CheckControl({ label, working, start, watch, checkedAt }: Props)
 					{problem.status === 422 && (
 						<>
 							{" "}
-							<Link to="/settings" className="font-semibold text-indigo-600">
+							<Link to="/settings" className="font-medium text-ink">
 								Settings
 							</Link>
 						</>
@@ -61,8 +61,8 @@ export function CheckControl({ label, working, start, watch, checkedAt }: Props)
 				</p>
 			)}
 			{watch.watching && (
-				<div role="status" className="grid gap-2 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm text-indigo-900">
-					<p className="font-semibold">{working}. This usually takes a minute or two.</p>
+				<div role="status" className="grid gap-2 rounded-md border border-line bg-raised p-4 text-sm text-ink">
+					<p className="font-medium">{working}. This usually takes a minute or two.</p>
 					<progress aria-label="Check in progress" className="h-2 w-full" />
 				</div>
 			)}

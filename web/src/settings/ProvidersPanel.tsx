@@ -41,7 +41,7 @@ function ProviderRow({ provider, locked }: { provider: ProviderOut; locked: bool
 	return (
 		<Group title={name}>
 			<TestResult status={provider.status} set={provider.key_set} error={provider.error} checkedAt={provider.checked_at} />
-			<p className="text-xs text-slate-600">
+			<p className="text-xs text-ink-soft">
 				API key: <KeyState set={provider.key_set} source={provider.source} />
 			</p>
 			<form onSubmit={(event) => void submit(event)} noValidate className="grid gap-3 sm:grid-cols-2 sm:items-start">
@@ -83,7 +83,7 @@ function ProviderRow({ provider, locked }: { provider: ProviderOut; locked: bool
 export function ProvidersPanel({ providers, locked }: { providers: ProviderOut[]; locked: boolean }) {
 	return (
 		<Panel title="AI providers">
-			<p className="text-sm leading-relaxed text-slate-600">
+			<p className="text-sm leading-relaxed text-ink-soft">
 				AI Visibility asks these assistants the questions your customers ask and notes whether they mention or cite your site. Add a key
 				for any one of them to start; each extra key adds another engine. Saving tests the key with one small request, which your provider
 				may bill you for.

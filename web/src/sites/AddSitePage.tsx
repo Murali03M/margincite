@@ -59,11 +59,11 @@ export function AddSitePage() {
 					<>
 						That site is already added.{" "}
 						{existing ? (
-							<Link to={`/sites/${existing.id}`} className="font-semibold text-indigo-600 underline">
+							<Link to={`/sites/${existing.id}`} className="font-medium text-ink underline">
 								Open {existing.host}
 							</Link>
 						) : (
-							<Link to="/" className="font-semibold text-indigo-600 underline">
+							<Link to="/" className="font-medium text-ink underline">
 								See your sites
 							</Link>
 						)}
@@ -77,10 +77,10 @@ export function AddSitePage() {
 
 	return (
 		<div className="mx-auto grid max-w-xl gap-6">
-			<div className="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-xs grid gap-5">
+			<div className="rounded-md border border-line bg-raised p-6 sm:p-8 grid gap-5">
 				<div>
-					<h1 className="text-xl font-bold text-slate-900">Add a site</h1>
-					<p className="text-xs text-slate-500 mt-1">Margincite will index the site and generate actionable SEO & GEO recommendations.</p>
+					<h1 className="text-lg font-medium text-ink">Add a site</h1>
+					<p className="text-xs text-ink-muted mt-1">Margincite will index the site and generate actionable SEO & GEO recommendations.</p>
 				</div>
 				<form onSubmit={submit} className="grid gap-5" noValidate>
 					<Field

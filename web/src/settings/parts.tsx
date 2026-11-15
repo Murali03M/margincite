@@ -8,9 +8,9 @@ import { StatusTag, type Tone } from "../ui/StatusTag";
 
 /** Where a setting comes from, in words. Never the value itself. */
 export function KeyState({ set, source }: { set: boolean; source: SettingSource }) {
-	if (!set) return <span className="text-sm text-slate-600">Not set</span>;
+	if (!set) return <span className="text-sm text-ink-soft">Not set</span>;
 	return (
-		<span className="text-sm text-slate-700">
+		<span className="text-sm text-ink-soft">
 			{source === "environment" ? "Saved, from the server file" : "Saved here"}
 		</span>
 	);
@@ -25,7 +25,7 @@ export function TestResult({ status, set, error, checkedAt }: { status: TestStat
 		<div className="grid gap-1.5">
 			<div className="flex flex-wrap items-center gap-2">
 				<StatusTag tone={set ? STATUS_TONE[status] : "line"}>{word}</StatusTag>
-				{set && checkedAt && <span className="text-xs text-slate-500">Tested {shortDate(checkedAt)}</span>}
+				{set && checkedAt && <span className="text-xs text-ink-muted">Tested {shortDate(checkedAt)}</span>}
 			</div>
 			{set && status === "error" && error && (
 				<p role="alert" className="notice">
@@ -42,8 +42,8 @@ export function ConfirmRemove({ what, onConfirm, busy, error }: { what: string; 
 	return (
 		<div className="grid gap-2">
 			{asking ? (
-				<div className="grid gap-2 rounded-lg border border-rose-200 bg-rose-50/50 p-3">
-					<p className="text-sm text-rose-900">The saved {what} is deleted. You would have to enter it again.</p>
+				<div className="grid gap-2 rounded-md border border-line bg-raised p-3">
+					<p className="text-sm text-ink">The saved {what} is deleted. You would have to enter it again.</p>
 					<div className="flex gap-2">
 						<Button compact busy={busy} aria-label={`Yes, remove the ${what}`} onClick={onConfirm}>
 							Yes, remove
@@ -70,8 +70,8 @@ export function ConfirmRemove({ what, onConfirm, busy, error }: { what: string; 
 /** A framed sub-section with a title, for one provider or one source inside a panel. */
 export function Group({ title, children }: { title: string; children: ReactNode }) {
 	return (
-		<section aria-label={title} className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
-			<h3 className="text-sm font-bold text-slate-900">{title}</h3>
+		<section aria-label={title} className="grid gap-3 rounded-md border border-line bg-canvas p-4">
+			<h3 className="text-sm font-medium text-ink">{title}</h3>
 			{children}
 		</section>
 	);

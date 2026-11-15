@@ -8,6 +8,7 @@ import { renderApp } from "../render";
 
 function mockSite(data = summary()) {
 	server.use(
+		http.get("/api/v1/sites", () => ok([data.site])),
 		http.get("/api/v1/sites/s1", () => ok(data.site)),
 		http.get("/api/v1/sites/s1/summary", () => ok(data)),
 	);
@@ -56,10 +57,11 @@ test("the_overview_shows_score_counts_and_top_suggestions", async () => {
 	expect(within(facts).getByText("Sitemap").nextSibling).toHaveTextContent("Found");
 });
 
-test("the tabs lead to every section of the site", async () => {
+test("the sidebar sections lead to every section of the site", async () => {
 	mockSite();
 	renderApp("/sites/s1");
-	const tabs = await screen.findByRole("navigation", { name: "Site sections" });
+	const sidebar = await screen.findByRole("complementary", { name: "Sidebar" });
+	const tabs = await within(sidebar).findByRole("navigation", { name: "Site sections" });
 	const names = within(tabs).getAllByRole("link").map((link) => link.textContent);
 	expect(names).toEqual([
 		"Overview",
@@ -72,7 +74,7 @@ test("the tabs lead to every section of the site", async () => {
 		"Backlinks",
 		"Pages",
 		"Connections",
-		"Settings",
+		"Site settings",
 	]);
 	expect(within(tabs).getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/sites/s1");
 	expect(within(tabs).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
@@ -86,23 +88,21 @@ test("the tabs lead to every section of the site", async () => {
 		Backlinks: "backlinks",
 		Pages: "pages",
 		Connections: "connections",
-		Settings: "settings",
+		"Site settings": "settings",
 	};
 	for (const [name, path] of Object.entries(paths)) {
 		expect(within(tabs).getByRole("link", { name })).toHaveAttribute("href", `/sites/s1/${path}`);
 	}
 });
 
-test("the tab row scrolls sideways inside itself instead of wrapping or widening the page", async () => {
+test("the site page has no tab row of its own: the sections live only in the sidebar", async () => {
 	mockSite();
 	renderApp("/sites/s1");
-	const tabs = await screen.findByRole("navigation", { name: "Site sections" });
-	expect(tabs.className).toMatch(/overflow-x-auto/);
-	expect(tabs.className).toMatch(/max-w-full/);
-	expect(tabs).toHaveAttribute("data-scroll");
-	const list = within(tabs).getByRole("list");
-	expect(list.className).toMatch(/flex-nowrap/);
-	expect(within(tabs).getByRole("link", { name: "Connections" }).closest("li")?.className).toMatch(/shrink-0/);
+	await screen.findByRole("heading", { level: 1, name: "example.com" });
+	const navs = screen.getAllByRole("navigation", { name: "Site sections" });
+	expect(navs).toHaveLength(1);
+	expect(navs[0].closest("aside")).not.toBeNull();
+	expect(screen.getByRole("main").querySelector("nav")).toBeNull();
 });
 
 test("the overview opens with the project card", async () => {

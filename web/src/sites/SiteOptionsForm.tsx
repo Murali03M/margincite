@@ -78,7 +78,7 @@ function Form({ siteId, settings }: { siteId: string; settings: SiteSettings }) 
 				/>
 			</div>
 			<div className="grid gap-3">
-				<p className="text-xs leading-relaxed text-slate-500">
+				<p className="text-xs leading-relaxed text-ink-muted">
 					Where your customers search. Rankings and AI Overviews are checked for this country, language and device, and changing any of them
 					starts a new ranking history. Rankings you already have are kept with their old location, never mixed in with the new ones.
 				</p>
@@ -89,13 +89,13 @@ function Form({ siteId, settings }: { siteId: string; settings: SiteSettings }) 
 				</div>
 			</div>
 			<div className="grid gap-3 sm:grid-cols-2 sm:items-end">
-				<label className="flex items-start gap-2.5 text-sm text-slate-800">
+				<label className="flex items-start gap-2.5 text-sm text-ink">
 					<input type="checkbox" aria-label="Track rankings" className="mt-1" checked={track} onChange={(event) => setTrack(event.target.checked)} />
 					<span>
-						<span className="font-semibold">Track rankings</span>
-						<span className="block text-xs text-slate-500">
+						<span className="font-medium">Track rankings</span>
+						<span className="block text-xs text-ink-muted">
 							Checks where this site ranks for each keyword. It uses paid search data, so add it in{" "}
-							<Link to="/settings" className="font-semibold text-indigo-600">
+							<Link to="/settings" className="font-medium text-ink">
 								Settings
 							</Link>{" "}
 							first.
@@ -114,7 +114,7 @@ function Form({ siteId, settings }: { siteId: string; settings: SiteSettings }) 
 					Save options
 				</Button>
 				{saved && (
-					<span role="status" className="text-xs font-semibold text-emerald-700">
+					<span role="status" className="text-xs font-medium text-ink-soft">
 						Saved
 					</span>
 				)}

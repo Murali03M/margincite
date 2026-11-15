@@ -195,18 +195,40 @@ test("the_app_can_be_used_with_the_keyboard_alone", async ({ page }) => {
 	await expect(page.getByRole("heading", { level: 1, name: "example.com" })).toBeVisible();
 });
 
-test("the tab row scrolls sideways inside itself on a phone and the page does not", async ({ page }) => {
+test("on a phone the sections sit in a drawer that opens from the menu button and closes on Escape", async ({ page }) => {
 	const api = await fakeApi(page);
 	api.siteAdded = true;
 	await startSignedIn(page);
 	await page.setViewportSize({ width: 390, height: 800 });
 	await page.goto("/sites/s1");
-	const tabs = page.getByRole("navigation", { name: "Site sections" });
-	await expect(tabs).toBeVisible();
-	expect(await tabs.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+	const sections = page.getByRole("navigation", { name: "Site sections" });
+	await expect(sections).toBeHidden();
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-	await tabs.getByRole("link", { name: "Settings" }).scrollIntoViewIfNeeded();
-	expect(await tabs.evaluate((el) => el.scrollLeft > 0)).toBe(true);
+
+	const menu = page.getByRole("button", { name: "Open menu" });
+	await menu.click();
+	await expect(sections).toBeVisible();
+	await expect(sections.getByRole("link", { name: "Site settings" })).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(sections).toBeHidden();
+	await expect(menu).toBeFocused();
+
+	await menu.click();
+	await sections.getByRole("link", { name: "Checks" }).click();
+	await expect(page).toHaveURL(/\/sites\/s1\/checks$/);
+	await expect(sections).toBeHidden();
+});
+
+test("on a wide screen the sidebar is always there and the menu button is not", async ({ page }) => {
+	const api = await fakeApi(page);
+	api.siteAdded = true;
+	await startSignedIn(page);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto("/sites/s1");
+	await expect(page.getByRole("navigation", { name: "Site sections" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Open menu" })).toBeHidden();
+	const box = await page.getByRole("complementary", { name: "Sidebar" }).boundingBox();
+	expect(box?.width).toBe(272);
 });
 
 test("settings_then_a_keyword_then_rankings", async ({ page }) => {
@@ -217,7 +239,8 @@ test("settings_then_a_keyword_then_rankings", async ({ page }) => {
 	await page.goto("/");
 
 	await expect(page.getByRole("region", { name: "Get set up" })).toBeVisible();
-	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" }).click();
+	await page.getByRole("button", { name: "Open menu" }).click();
+	await page.getByRole("complementary", { name: "Sidebar" }).getByRole("link", { name: "Settings" }).click();
 	await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 
 	const contact = page.getByRole("region", { name: "Crawler" });
@@ -247,6 +270,7 @@ test("settings_then_a_keyword_then_rankings", async ({ page }) => {
 	await page.getByRole("button", { name: "Add keyword" }).click();
 	await expect(page.getByRole("table", { name: "Target keywords" }).getByText("road maps")).toBeVisible();
 
+	await page.getByRole("button", { name: "Open menu" }).click();
 	await page.getByRole("navigation", { name: "Site sections" }).getByRole("link", { name: "Rankings" }).click();
 	const table = page.getByRole("table", { name: "Keyword rankings" });
 	await expect(table.getByText("road maps")).toBeVisible();

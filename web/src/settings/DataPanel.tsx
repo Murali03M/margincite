@@ -43,27 +43,27 @@ export function DataPanel({ data, locked }: { data: Settings["dataforseo"]; lock
 
 	return (
 		<Panel title="Search data (DataForSEO)">
-			<p className="text-sm leading-relaxed text-slate-600">
+			<p className="text-sm leading-relaxed text-ink-soft">
 				DataForSEO supplies Google search results. It is paid per use, with a $50 minimum top-up, and Margincite only calls it with
 				your own login. What it unlocks:
 			</p>
-			<ul aria-label="What search data unlocks" className="grid list-disc gap-1 pl-5 text-sm text-slate-700">
+			<ul aria-label="What search data unlocks" className="grid list-disc gap-1 pl-5 text-sm text-ink-soft">
 				{UNLOCKS.map((line) => (
 					<li key={line}>{line}</li>
 				))}
 			</ul>
-			<p className="text-xs text-slate-500">
-				<a href="https://app.dataforseo.com/api-access" target="_blank" rel={EXTERNAL_REL} className="font-semibold text-indigo-600">
+			<p className="text-xs text-ink-muted">
+				<a href="https://app.dataforseo.com/api-access" target="_blank" rel={EXTERNAL_REL} className="font-medium text-ink">
 					Get your DataForSEO login
 				</a>
 			</p>
 			<TestResult status={data.status} set={set} error={data.error} checkedAt={data.checked_at} />
 			{set && data.balance !== null && (
-				<p className="text-sm font-semibold text-slate-800">
+				<p className="text-sm font-medium text-ink">
 					{`Balance: ${formatMoney(data.balance)}${data.checked_at ? ` on ${shortDate(data.checked_at)}` : ""}`}
 				</p>
 			)}
-			<p className="text-xs text-slate-600">
+			<p className="text-xs text-ink-soft">
 				Login and password: <KeyState set={set} source={data.source} />
 			</p>
 			<form onSubmit={(event) => void submit(event)} noValidate className="grid gap-3 sm:grid-cols-2 sm:items-start">

@@ -20,14 +20,14 @@ export function SettingsPage() {
 	return (
 		<div className="mx-auto grid max-w-3xl gap-6">
 			<div>
-				<h1 className="text-2xl font-bold tracking-tight text-slate-900">Settings</h1>
-				<p className="mt-1 text-xs text-slate-500">
+				<h1 className="text-lg font-medium text-ink">Settings</h1>
+				<p className="mt-1 text-xs text-ink-muted">
 					Connect your own providers here. Keys are stored encrypted and are never shown again after you save them.
 				</p>
 			</div>
 			{locked && (
 				<p role="alert" className="notice">
-					Keys cannot be saved yet. The server needs a <code className="font-semibold">MARGINCITE_SECRET_KEY</code> to encrypt them.
+					Keys cannot be saved yet. The server needs a <code className="font-medium">MARGINCITE_SECRET_KEY</code> to encrypt them.
 					Set it in the server's environment file and restart the backend, then come back.
 				</p>
 			)}

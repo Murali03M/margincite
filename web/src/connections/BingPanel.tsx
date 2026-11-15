@@ -36,7 +36,7 @@ function BingForm({ siteId, defaultUrl, ready }: { siteId: string; defaultUrl: s
 
 	return (
 		<form onSubmit={(event) => void submit(event)} noValidate className="grid gap-4">
-			<p className="text-xs leading-relaxed text-slate-500">
+			<p className="text-xs leading-relaxed text-ink-muted">
 				Find the key in Bing Webmaster Tools: Settings, then API access, then API key. The site address must be one of the sites in
 				that Bing account.
 			</p>
@@ -68,15 +68,15 @@ function BingConnected({ siteId, status }: { siteId: string; status: BingStatus 
 	const disconnect = useDisconnectBing(siteId);
 	return (
 		<div className="grid gap-3">
-			<p className="break-all text-sm font-semibold text-slate-700">{`Connected to ${status.site_url}`}</p>
-			<p className="text-xs text-slate-500">{status.synced_at ? `Last synced ${shortDate(status.synced_at)}.` : "Not synced yet."} Bing is checked once a week.</p>
+			<p className="break-all text-sm font-medium text-ink-soft">{`Connected to ${status.site_url}`}</p>
+			<p className="text-xs text-ink-muted">{status.synced_at ? `Last synced ${shortDate(status.synced_at)}.` : "Not synced yet."} Bing is checked once a week.</p>
 			<div className="flex flex-wrap items-start gap-2">
 				<Button compact busy={sync.isPending} onClick={() => sync.mutate()}>
 					Sync now
 				</Button>
 				<DisconnectButton busy={disconnect.isPending} error={disconnect.error} onConfirm={() => disconnect.mutate()} />
 			</div>
-			{sync.isSuccess && <p role="status" className="text-xs font-semibold text-emerald-700">The sync has started. New numbers appear in a minute or two.</p>}
+			{sync.isSuccess && <p role="status" className="text-xs font-medium text-ink-soft">The sync has started. New numbers appear in a minute or two.</p>}
 			{sync.isError && (
 				<p role="alert" className="notice">
 					{errorMessage(sync.error)}
@@ -113,7 +113,7 @@ export function BingPanel({ siteId, server }: { siteId: string; server: Integrat
 				<StatusTag tone={status.data?.status === "connected" ? "course" : status.data?.status === "needs_reconnecting" ? "ink" : "line"}>
 					{status.data ? BING_WORDS[status.data.status] : "Checking"}
 				</StatusTag>
-				<p className="text-xs text-slate-500">Backlinks, from Bing.</p>
+				<p className="text-xs text-ink-muted">Backlinks, from Bing.</p>
 			</div>
 			{!server.secret_key_set && <MissingSettings names={["MARGINCITE_SECRET_KEY"]} why="It protects the stored API key." />}
 			{body}

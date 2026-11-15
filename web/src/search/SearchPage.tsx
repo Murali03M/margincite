@@ -21,11 +21,11 @@ function Totals({ organic }: { organic: Metrics["organic"] }) {
 	return (
 		<ul aria-label="Search totals" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
 			{rows.map((row) => (
-				<li key={row.label} className="flex flex-col gap-1 rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
-					<span className="label font-semibold">{row.label}</span>
-					<span className="text-3xl font-extrabold tracking-tight text-slate-900">{row.value}</span>
+				<li key={row.label} className="flex flex-col gap-1 rounded-md border border-line bg-raised p-4">
+					<span className="label font-medium">{row.label}</span>
+					<span className="text-2xl font-medium text-ink">{row.value}</span>
 					{row.change && (
-						<span className={`text-xs font-semibold ${row.change.direction === "up" ? "text-emerald-700" : row.change.direction === "down" ? "text-rose-700" : "text-slate-500"}`}>
+						<span className={`text-xs font-medium ${row.change.direction === "up" ? "text-ink-soft" : row.change.direction === "down" ? "text-ink-soft" : "text-ink-muted"}`}>
 							{row.change.text}
 						</span>
 					)}
@@ -55,13 +55,13 @@ export function SearchPage() {
 	return (
 		<div className="grid gap-6">
 			<div>
-				<h2 className="text-xl font-bold text-slate-900">Search</h2>
-				<p className="mt-0.5 text-xs text-slate-500">From Google Search Console. Totals cover the last 28 days; the charts show up to 90 days. Data is about three days late.</p>
+				<h2 className="text-[15px] font-medium text-ink">Search</h2>
+				<p className="mt-0.5 text-xs text-ink-muted">From Google Search Console. Totals cover the last 28 days; the charts show up to 90 days. Data is about three days late.</p>
 			</div>
 			<Totals organic={organic} />
 			<div className="grid gap-4 lg:grid-cols-2">
-				<TrafficChart title="Clicks" daily={organic.daily.map((d) => ({ date: d.date, value: d.clicks }))} color="#4f46e5" />
-				<TrafficChart title="Impressions" daily={organic.daily.map((d) => ({ date: d.date, value: d.impressions }))} color="#7c3aed" />
+				<TrafficChart title="Clicks" daily={organic.daily.map((d) => ({ date: d.date, value: d.clicks }))} color="#ececee" />
+				<TrafficChart title="Impressions" daily={organic.daily.map((d) => ({ date: d.date, value: d.impressions }))} color="#a0a0a8" />
 			</div>
 			<SearchTables siteId={id} />
 		</div>

@@ -18,7 +18,7 @@ function BackLink({ siteId }: { siteId: string | null }) {
 	return (
 		<Link
 			to={siteId ? `/sites/${siteId}/suggestions` : "/"}
-			className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs border border-slate-200 hover:bg-slate-50 hover:text-indigo-600 transition-colors max-w-fit"
+			className="inline-flex items-center gap-1.5 rounded-md bg-raised px-3 py-1.5 text-xs font-medium text-ink-soft border border-line hover:bg-canvas hover:underline transition-colors max-w-fit"
 		>
 			<svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden>
 				<path fillRule="evenodd" d="M17 10a.75.75 0 0 1-.75.75H5.612l4.158 3.96a.75.75 0 1 1-1.04 1.08l-5.5-5.25a.75.75 0 0 1 0-1.08l5.5-5.25a.75.75 0 1 1 1.04 1.08L5.612 9.25H16.25A.75.75 0 0 1 17 10Z" clipRule="evenodd" />
@@ -31,17 +31,17 @@ function BackLink({ siteId }: { siteId: string | null }) {
 function Counts({ detail }: { detail: SuggestionDetail }) {
 	const { open, done, dismissed } = detail.suggestion;
 	return (
-		<p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-600">
+		<p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-ink-soft">
 			<StatusTag tone={detail.suggestion.severity >= 3 ? "ink" : detail.suggestion.severity === 2 ? "open" : "line"}>
 				{severityLabel(detail.suggestion.severity)}
 			</StatusTag>
-			<span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+			<span className="rounded-md bg-hover px-2.5 py-0.5 font-medium text-ink-soft">
 				{categoryLabel(detail.suggestion.category)}
 			</span>
-			<span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-medium text-slate-700">
+			<span className="rounded-md bg-hover px-2.5 py-0.5 font-medium text-ink-soft">
 				{effortLabel(detail.suggestion.effort)}
 			</span>
-			<span className="font-semibold text-slate-800">
+			<span className="font-medium text-ink">
 				{open} open, {done} done, {dismissed} dismissed
 			</span>
 		</p>
@@ -55,12 +55,12 @@ function WholeSuggestion({ count, onChange }: WholeProps) {
 	const [asking, setAsking] = useState(false);
 	if (asking) {
 		return (
-			<div role="group" aria-label="Confirm dismissing all" className="grid justify-items-start gap-3 rounded-xl border border-amber-300 bg-amber-50/70 p-4 shadow-xs">
+			<div role="group" aria-label="Confirm dismissing all" className="grid justify-items-start gap-3 rounded-md border border-line bg-raised p-4">
 				<div className="flex items-center gap-2">
-					<svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 text-amber-600" aria-hidden>
+					<svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 text-ink-soft" aria-hidden>
 						<path fillRule="evenodd" d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495ZM10 5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 10 5Zm0 9a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" clipRule="evenodd" />
 					</svg>
-					<p className="font-semibold text-amber-900 text-sm">Dismiss all {count} items? They stay dismissed on later crawls.</p>
+					<p className="font-medium text-ink text-sm">Dismiss all {count} items? They stay dismissed on later crawls.</p>
 				</div>
 				<div className="flex flex-wrap gap-2.5">
 					<Button
@@ -122,37 +122,37 @@ export function SuggestionPage() {
 	return (
 		<div className="grid gap-6">
 			<BackLink siteId={siteId} />
-			<div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs grid gap-3">
-				<h1 className="text-xl sm:text-2xl font-bold text-slate-900 leading-tight">
+			<div className="rounded-md border border-line bg-raised p-6 grid gap-3">
+				<h1 className="text-lg text-lg font-medium text-ink ">
 					{detail.suggestion.title}
 				</h1>
 				<Counts detail={detail} />
 			</div>
 			<div className="grid gap-6 lg:grid-cols-2">
-				<section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs grid content-start gap-2.5">
-					<div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-						<svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 text-indigo-600" aria-hidden>
+				<section className="rounded-md border border-line bg-raised p-6 grid content-start gap-2.5">
+					<div className="flex items-center gap-2 border-b border-line pb-2.5">
+						<svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 text-ink" aria-hidden>
 							<path fillRule="evenodd" d="M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-7-4a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM9 9a.75.75 0 0 0 0 1.5h.253a.25.25 0 0 1 .244.304l-.459 2.066A1.75 1.75 0 0 0 10.747 15H11a.75.75 0 0 0 0-1.5h-.253a.25.25 0 0 1-.244-.304l.459-2.066A1.75 1.75 0 0 0 9.253 9H9Z" clipRule="evenodd" />
 						</svg>
-						<h2 className="text-base font-bold text-slate-900">Why it matters</h2>
+						<h2 className="text-[15px] font-medium text-ink">Why it matters</h2>
 					</div>
-					<p className="text-sm text-slate-600 leading-relaxed">{detail.why}</p>
+					<p className="text-sm text-ink-soft leading-relaxed">{detail.why}</p>
 				</section>
-				<section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs grid content-start gap-2.5">
-					<div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-						<svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 text-emerald-600" aria-hidden>
+				<section className="rounded-md border border-line bg-raised p-6 grid content-start gap-2.5">
+					<div className="flex items-center gap-2 border-b border-line pb-2.5">
+						<svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5 text-ink-soft" aria-hidden>
 							<path fillRule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.857-9.809a.75.75 0 0 0-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 1 0-1.06 1.061l2.5 2.5a.75.75 0 0 0 1.137-.089l4-5.5Z" clipRule="evenodd" />
 						</svg>
-						<h2 className="text-base font-bold text-slate-900">How to fix it</h2>
+						<h2 className="text-[15px] font-medium text-ink">How to fix it</h2>
 					</div>
-					<p className="text-sm text-slate-600 leading-relaxed">{detail.fix}</p>
+					<p className="text-sm text-ink-soft leading-relaxed">{detail.fix}</p>
 				</section>
 			</div>
-			<section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs grid gap-4">
-				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
+			<section className="rounded-md border border-line bg-raised p-6 grid gap-4">
+				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-3">
 					<div className="flex items-center gap-2">
-						<h2 className="text-base font-bold text-slate-900">Affected items</h2>
-						<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+						<h2 className="text-[15px] font-medium text-ink">Affected items</h2>
+						<span className="rounded-md bg-hover px-2 py-0.5 text-xs font-medium text-ink-soft">
 							{meta.total}
 						</span>
 					</div>

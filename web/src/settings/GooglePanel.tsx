@@ -30,13 +30,13 @@ function CopyAddress() {
 	return (
 		<div className="grid gap-2">
 			<div className="flex flex-wrap items-center gap-2">
-				<code className="break-all rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800">{address}</code>
+				<code className="break-all rounded-md border border-line bg-canvas px-3 py-2 text-sm font-medium text-ink">{address}</code>
 				<Button variant="line" compact aria-label="Copy the redirect address" onClick={() => void copy()}>
 					Copy
 				</Button>
 			</div>
 			{state === "copied" && (
-				<p role="status" className="text-xs font-semibold text-emerald-700">
+				<p role="status" className="text-xs font-medium text-ink-soft">
 					Copied
 				</p>
 			)}
@@ -82,25 +82,25 @@ export function GooglePanel({ google, locked }: { google: Settings["google"]; lo
 
 	return (
 		<Panel title="Google Search Console sign-in">
-			<p className="text-sm leading-relaxed text-slate-600">
+			<p className="text-sm leading-relaxed text-ink-soft">
 				This lets each site connect to Google Search Console, which unlocks organic traffic, search keywords and the Search page.
 				You create the sign-in once in your own Google Cloud account.
 			</p>
 			<div className="grid gap-2">
-				<h3 className="text-sm font-bold text-slate-900">Redirect address to register</h3>
+				<h3 className="text-sm font-medium text-ink">Redirect address to register</h3>
 				<CopyAddress />
 			</div>
-			<ol aria-label="Steps" className="grid list-decimal gap-1.5 pl-5 text-sm leading-relaxed text-slate-700">
+			<ol aria-label="Steps" className="grid list-decimal gap-1.5 pl-5 text-sm leading-relaxed text-ink-soft">
 				{STEPS.map((step) => (
 					<li key={step}>{step}</li>
 				))}
 			</ol>
-			<p className="text-xs text-slate-500">
-				<a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel={EXTERNAL_REL} className="font-semibold text-indigo-600">
+			<p className="text-xs text-ink-muted">
+				<a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel={EXTERNAL_REL} className="font-medium text-ink">
 					Open Google Cloud credentials
 				</a>
 			</p>
-			<p className="text-xs text-slate-600">
+			<p className="text-xs text-ink-soft">
 				Client id and secret: <KeyState set={set} source={google.source} />
 			</p>
 			<form onSubmit={(event) => void submit(event)} noValidate className="grid gap-3 sm:grid-cols-2 sm:items-start">

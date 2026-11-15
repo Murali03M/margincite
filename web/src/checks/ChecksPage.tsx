@@ -17,10 +17,10 @@ function Totals({ checks }: { checks: CheckRow[] }) {
 	return (
 		<ul aria-label="Check totals" className="grid grid-cols-3 gap-3">
 			{(["passed", "failed", "not_run"] as const).map((status) => (
-				<li key={status} className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
+				<li key={status} className="rounded-md border border-line bg-raised p-4">
 					<div className="flex flex-col">
-						<span className="label font-semibold">{STATUS_WORD[status]}</span>
-						<span className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900">{count(status)}</span>
+						<span className="label font-medium">{STATUS_WORD[status]}</span>
+						<span className="mt-1 text-2xl font-medium text-ink">{count(status)}</span>
 					</div>
 				</li>
 			))}
@@ -32,20 +32,20 @@ function CheckItem({ check, siteId, suggestionId }: { check: CheckRow; siteId: s
 	return (
 		<li className="grid gap-1 py-3 first:pt-0 last:pb-0">
 			<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-				<span className="min-w-0 break-words text-sm font-semibold text-slate-900">{check.title}</span>
+				<span className="min-w-0 break-words text-sm font-medium text-ink">{check.title}</span>
 				<span className="flex items-center gap-2">
 					{check.status === "failed" &&
 						(suggestionId ? (
-							<Link to={`/suggestions/${suggestionId}?site=${siteId}`} className="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
+							<Link to={`/suggestions/${suggestionId}?site=${siteId}`} className="text-xs font-medium text-ink hover:underline">
 								{check.open} open
 							</Link>
 						) : (
-							<span className="text-xs font-semibold text-slate-600">{check.open} open</span>
+							<span className="text-xs font-medium text-ink-soft">{check.open} open</span>
 						))}
 					<StatusTag tone={STATUS_TONE[check.status]}>{STATUS_WORD[check.status]}</StatusTag>
 				</span>
 			</div>
-			{check.status === "not_run" && check.reason && <p className="text-xs leading-relaxed text-slate-500">{check.reason}</p>}
+			{check.status === "not_run" && check.reason && <p className="text-xs leading-relaxed text-ink-muted">{check.reason}</p>}
 		</li>
 	);
 }
@@ -67,8 +67,8 @@ function ChecksList() {
 	return (
 		<div className="grid gap-6">
 			<div>
-				<h2 className="text-xl font-bold text-slate-900">Checks</h2>
-				<p className="mt-0.5 text-xs text-slate-500">Everything Margincite checks, from the latest crawl</p>
+				<h2 className="text-[15px] font-medium text-ink">Checks</h2>
+				<p className="mt-0.5 text-xs text-ink-muted">Everything Margincite checks, from the latest crawl</p>
 			</div>
 			{crawl_id === null && (
 				<p className="notice">Results appear once a crawl has finished. Until then, checks are listed as not run.</p>
@@ -78,9 +78,9 @@ function ChecksList() {
 				const inCategory = rows.filter((check) => check.category === category);
 				if (inCategory.length === 0) return null;
 				return (
-					<section key={category} className="grid gap-3 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
-						<h3 className="border-b border-slate-100 pb-3 text-base font-bold text-slate-900">{categoryLabel(category)}</h3>
-						<ul aria-label={`${categoryLabel(category)} checks`} className="divide-y divide-slate-100">
+					<section key={category} className="grid gap-3 rounded-md border border-line bg-raised p-6">
+						<h3 className="border-b border-line pb-3 text-sm font-medium text-ink">{categoryLabel(category)}</h3>
+						<ul aria-label={`${categoryLabel(category)} checks`} className="divide-y divide-line">
 							{inCategory.map((check) => (
 								<CheckItem key={check.check_id} check={check} siteId={id} suggestionId={suggestionFor.get(check.check_id)} />
 							))}

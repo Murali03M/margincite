@@ -29,7 +29,7 @@ const columns: Column<SpeedPage>[] = [
 		cell: (row) => (
 			<div className="grid gap-1">
 				<CrawledLink url={row.url} />
-				{row.error && <span className="text-xs text-rose-700">{row.error}</span>}
+				{row.error && <span className="text-xs text-ink-soft">{row.error}</span>}
 			</div>
 		),
 	},
@@ -39,7 +39,7 @@ const columns: Column<SpeedPage>[] = [
 			const { word, tone } = scoreWord(row.performance);
 			return (
 				<span className="inline-flex flex-wrap items-center gap-2">
-					{row.performance !== null && <span className="text-lg font-extrabold text-slate-900">{row.performance}</span>}
+					{row.performance !== null && <span className="text-lg font-medium text-ink">{row.performance}</span>}
 					<StatusTag tone={tone}>{word}</StatusTag>
 				</span>
 			);
@@ -71,10 +71,10 @@ export function SpeedPanel({ siteId, pollMs }: { siteId: string; pollMs?: number
 		body = (
 			<>
 				{pages.length === 0 ? (
-					<p className="text-sm text-slate-500">Not checked yet. Press the button to test your home page and a few busy pages.</p>
+					<p className="text-sm text-ink-muted">Not checked yet. Press the button to test your home page and a few busy pages.</p>
 				) : (
 					<>
-						<p className="text-xs text-slate-500">{checkedAt ? `Checked ${shortDate(checkedAt)}.` : ""} Scores are out of 100.</p>
+						<p className="text-xs text-ink-muted">{checkedAt ? `Checked ${shortDate(checkedAt)}.` : ""} Scores are out of 100.</p>
 						<Table caption="Page speed on mobile" columns={columns} rows={pages} rowKey={(row) => row.url} />
 					</>
 				)}
@@ -85,7 +85,7 @@ export function SpeedPanel({ siteId, pollMs }: { siteId: string; pollMs?: number
 
 	return (
 		<Panel title="Page speed">
-			<p className="text-sm leading-relaxed text-slate-600">
+			<p className="text-sm leading-relaxed text-ink-soft">
 				Slow pages lose visitors. Margincite asks Google PageSpeed Insights to load your home page and the four busiest pages on a
 				phone. The scores come from a simulated test, so treat them as an estimate. Rows marked Real visitors also use data from Chrome users.
 			</p>

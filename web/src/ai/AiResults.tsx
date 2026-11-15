@@ -28,12 +28,12 @@ function rowsOf(answers: AiAnswer[]): Row[] {
 
 function columnsOf(siteId: string, engines: EngineId[]): Column<Row>[] {
 	return [
-		{ header: "Question", cell: (row) => <span className="break-words font-medium text-slate-900">{row.prompt}</span> },
+		{ header: "Question", cell: (row) => <span className="break-words font-medium text-ink">{row.prompt}</span> },
 		...engines.map((engine) => ({
 			header: engineName(engine),
 			cell: (row: Row) => {
 				const answer = row.byEngine.get(engine);
-				if (!answer) return <span className="text-slate-400">–</span>;
+				if (!answer) return <span className="text-ink-muted">–</span>;
 				const { word, tone } = verdict(answer);
 				return (
 					<Link to={`/sites/${siteId}/ai/answers/${answer.id}`} aria-label={`${engineName(engine)} answer: ${word}`}>
@@ -61,7 +61,7 @@ function Grid({ siteId, runId, runEngines }: { siteId: string; runId: string; ru
 }
 
 const domainColumns: Column<AiDomain>[] = [
-	{ header: "Domain", cell: (row) => <span className="break-all font-medium text-slate-900">{row.domain}</span> },
+	{ header: "Domain", cell: (row) => <span className="break-all font-medium text-ink">{row.domain}</span> },
 	{ header: "Citations", numeric: true, cell: (row) => String(row.citations) },
 	{ header: "Answers", numeric: true, cell: (row) => String(row.answers) },
 	{
@@ -75,7 +75,7 @@ function Domains({ siteId }: { siteId: string }) {
 	const domains = useAiDomains(siteId);
 	if (domains.isPending) return <Loading label="Loading the cited domains…" />;
 	if (domains.isError) return <ErrorState message={errorMessage(domains.error)} onRetry={() => void domains.refetch()} />;
-	if (domains.data.length === 0) return <p className="text-sm text-slate-500">No sources were cited in the latest run.</p>;
+	if (domains.data.length === 0) return <p className="text-sm text-ink-muted">No sources were cited in the latest run.</p>;
 	return <Table caption="Most cited domains" columns={domainColumns} rows={domains.data} rowKey={(row) => row.domain} />;
 }
 
@@ -92,7 +92,7 @@ export function AiResults({ siteId }: { siteId: string }) {
 		<div className="grid gap-6">
 			<Grid siteId={siteId} runId={done.id} runEngines={done.engines} />
 			<div className="grid gap-3">
-				<h3 className="text-sm font-bold text-slate-900">Most cited domains</h3>
+				<h3 className="text-sm font-medium text-ink">Most cited domains</h3>
 				<Domains siteId={siteId} />
 			</div>
 		</div>

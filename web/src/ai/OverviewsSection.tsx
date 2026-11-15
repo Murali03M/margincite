@@ -14,7 +14,7 @@ import { Table, type Column } from "../ui/Table";
 const NONE = "–";
 
 const columns: Column<AiOverviewRow>[] = [
-	{ header: "Keyword", cell: (row) => <span className="break-words font-semibold text-slate-900">{row.keyword}</span> },
+	{ header: "Keyword", cell: (row) => <span className="break-words font-medium text-ink">{row.keyword}</span> },
 	{
 		header: "AI Overview",
 		cell: (row) => {
@@ -24,7 +24,7 @@ const columns: Column<AiOverviewRow>[] = [
 	},
 	{
 		header: "Domains it cites",
-		cell: (row) => (row.cited_domains.length ? <span className="break-words">{row.cited_domains.join(", ")}</span> : <span className="text-slate-400">{NONE}</span>),
+		cell: (row) => (row.cited_domains.length ? <span className="break-words">{row.cited_domains.join(", ")}</span> : <span className="text-ink-muted">{NONE}</span>),
 	},
 	{
 		header: "Your pages it cites",
@@ -38,7 +38,7 @@ const columns: Column<AiOverviewRow>[] = [
 					))}
 				</ul>
 			) : (
-				<span className="text-slate-400">{NONE}</span>
+				<span className="text-ink-muted">{NONE}</span>
 			),
 	},
 	{ header: "Checked", cell: (row) => (row.checked_at ? shortDate(row.checked_at) : NONE) },
@@ -51,7 +51,7 @@ function Body({ siteId }: { siteId: string }) {
 	if (overviews.data.length === 0) {
 		return (
 			<div className="grid justify-items-start gap-3">
-				<p className="text-sm text-slate-600">Not checked yet. AI Overviews are looked up when your rankings are checked.</p>
+				<p className="text-sm text-ink-soft">Not checked yet. AI Overviews are looked up when your rankings are checked.</p>
 				<ButtonLink to={`/sites/${siteId}/rankings`} variant="line" compact>
 					Open Rankings
 				</ButtonLink>
@@ -72,7 +72,7 @@ export function OverviewsSection({ siteId }: { siteId: string }) {
 	else if (!ready) {
 		body = (
 			<div className="grid justify-items-start gap-3">
-				<p className="text-sm text-slate-600">
+				<p className="text-sm text-ink-soft">
 					Google's AI Overview is the AI answer at the top of some searches. To see whether it appears for your keywords and whether it cites
 					you, add search data (DataForSEO) in Settings.
 				</p>
@@ -85,7 +85,7 @@ export function OverviewsSection({ siteId }: { siteId: string }) {
 
 	return (
 		<Panel title="AI Overviews">
-			<p className="text-xs text-slate-500">Whether Google's AI answer appears for each keyword you track, and which sites it cites.</p>
+			<p className="text-xs text-ink-muted">Whether Google's AI answer appears for each keyword you track, and which sites it cites.</p>
 			{body}
 		</Panel>
 	);

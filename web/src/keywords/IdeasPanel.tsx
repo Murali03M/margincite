@@ -30,7 +30,7 @@ function IdeaTable({ ideas, taken, siteId }: { ideas: KeywordIdea[]; taken: Set<
 	}
 
 	const columns: Column<KeywordIdea>[] = [
-		{ header: "Idea", cell: (row) => <span className="break-words font-semibold text-slate-900">{row.keyword}</span> },
+		{ header: "Idea", cell: (row) => <span className="break-words font-medium text-ink">{row.keyword}</span> },
 		{ header: "Searches a month (estimate)", numeric: true, cell: (row) => (row.search_volume === null ? NONE : formatNumber(row.search_volume)) },
 		{ header: "Competition", cell: (row) => (row.competition ? titleCase(row.competition) : NONE) },
 		{ header: "Cost per click (estimate)", numeric: true, cell: (row) => (row.cpc === null ? NONE : formatMoney(row.cpc)) },
@@ -38,7 +38,7 @@ function IdeaTable({ ideas, taken, siteId }: { ideas: KeywordIdea[]; taken: Set<
 			header: "Add",
 			cell: (row) =>
 				has(row.keyword) ? (
-					<span data-added className="text-xs font-semibold text-emerald-700">
+					<span data-added className="text-xs font-medium text-ink-soft">
 						Added
 					</span>
 				) : (
@@ -84,7 +84,7 @@ export function IdeasPanel({ siteId, keywords }: { siteId: string; keywords: Key
 
 	return (
 		<Panel title="Find keyword ideas">
-			<p className="text-xs leading-relaxed text-slate-500">
+			<p className="text-xs leading-relaxed text-ink-muted">
 				Type a word or phrase and see related searches with their estimated monthly volume. It uses paid search data (up to 20 searches a
 				day), and nothing is saved until you press Add.
 			</p>
@@ -95,7 +95,7 @@ export function IdeasPanel({ siteId, keywords }: { siteId: string; keywords: Key
 				</Button>
 			</form>
 			<Refusal error={find.error} />
-			{find.data && find.data.length === 0 && <p className="text-sm text-slate-500">No ideas for that seed. Try a broader word.</p>}
+			{find.data && find.data.length === 0 && <p className="text-sm text-ink-muted">No ideas for that seed. Try a broader word.</p>}
 			{find.data && find.data.length > 0 && (
 				<IdeaTable ideas={find.data} taken={new Set(keywords.map((k) => k.keyword.toLowerCase()))} siteId={siteId} />
 			)}

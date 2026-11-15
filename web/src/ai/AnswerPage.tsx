@@ -19,9 +19,9 @@ function Citation({ citation }: { citation: AiAnswerDetail["citations"][number] 
 					{label}
 				</a>
 			) : (
-				<span className="break-all font-medium text-slate-700">{label}</span>
+				<span className="break-all font-medium text-ink-soft">{label}</span>
 			)}
-			{citation.domain && <span className="break-all text-xs text-slate-500">{citation.domain}</span>}
+			{citation.domain && <span className="break-all text-xs text-ink-muted">{citation.domain}</span>}
 		</li>
 	);
 }
@@ -40,13 +40,13 @@ export function AnswerPage() {
 
 	return (
 		<div className="mx-auto grid max-w-3xl gap-5">
-			<Link to={`/sites/${id}/ai`} className="text-xs font-semibold text-indigo-600">
+			<Link to={`/sites/${id}/ai`} className="text-xs font-medium text-ink">
 				← Back to AI Visibility
 			</Link>
 			<div className="grid gap-2">
-				<h2 className="break-words text-xl font-bold text-slate-900">{data.prompt}</h2>
-				<div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-					<span className="font-semibold text-slate-700">{engineName(data.engine)}</span>
+				<h2 className="break-words text-[15px] font-medium text-ink">{data.prompt}</h2>
+				<div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+					<span className="font-medium text-ink-soft">{engineName(data.engine)}</span>
 					<span>{data.model}</span>
 					{data.cited && <StatusTag tone="course">{data.citation_rank ? `Cited, position ${data.citation_rank}` : "Cited"}</StatusTag>}
 					{data.mentioned && <StatusTag tone="open">Mentioned</StatusTag>}
@@ -59,27 +59,27 @@ export function AnswerPage() {
 				</p>
 			)}
 			{data.notes.length > 0 && (
-				<ul aria-label="Notes" className="grid gap-1 text-xs text-slate-600">
+				<ul aria-label="Notes" className="grid gap-1 text-xs text-ink-soft">
 					{data.notes.map((note) => (
 						<li key={note}>{note}</li>
 					))}
 				</ul>
 			)}
 			{data.answer_text && (
-				<section className="grid gap-2 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-					<h3 className="text-sm font-bold text-slate-900">Answer</h3>
-					<pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-slate-800">{data.answer_text}</pre>
+				<section className="grid gap-2 rounded-md border border-line bg-raised p-5">
+					<h3 className="text-sm font-medium text-ink">Answer</h3>
+					<pre className="whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-ink">{data.answer_text}</pre>
 				</section>
 			)}
 			{data.competitor_mentions.length > 0 && (
-				<p className="text-sm text-slate-700">Competitors named: {data.competitor_mentions.join(", ")}</p>
+				<p className="text-sm text-ink-soft">Competitors named: {data.competitor_mentions.join(", ")}</p>
 			)}
-			<section className="grid gap-2 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-				<h3 className="text-sm font-bold text-slate-900">Citations</h3>
+			<section className="grid gap-2 rounded-md border border-line bg-raised p-5">
+				<h3 className="text-sm font-medium text-ink">Citations</h3>
 				{data.citations.length === 0 ? (
-					<p className="text-sm text-slate-500">No citations.</p>
+					<p className="text-sm text-ink-muted">No citations.</p>
 				) : (
-					<ul aria-label="Citations" className="divide-y divide-slate-100">
+					<ul aria-label="Citations" className="divide-y divide-line">
 						{data.citations.map((citation) => (
 							<Citation key={`${citation.url}|${citation.title ?? ""}`} citation={citation} />
 						))}

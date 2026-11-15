@@ -50,8 +50,8 @@ export function BacklinksPage() {
 	return (
 		<div className="grid gap-6">
 			<div>
-				<h2 className="text-xl font-bold text-slate-900">Backlinks</h2>
-				<p className="mt-0.5 text-xs text-slate-500">
+				<h2 className="text-[15px] font-medium text-ink">Backlinks</h2>
+				<p className="mt-0.5 text-xs text-ink-muted">
 					From Bing Webmaster Tools, so it shows the links Bing knows about.
 					{backlinks.synced_at ? ` Last synced ${backlinks.synced_at.slice(0, 10)}.` : ""}
 				</p>
@@ -61,9 +61,9 @@ export function BacklinksPage() {
 					["Total backlinks", backlinks.total],
 					["Linked pages", backlinks.linked_pages ?? 0],
 				].map(([label, value]) => (
-					<li key={label} className="flex flex-col gap-1 rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs">
-						<span className="label font-semibold">{label}</span>
-						<span className="text-3xl font-extrabold tracking-tight text-slate-900">{formatNumber(Number(value))}</span>
+					<li key={label} className="flex flex-col gap-1 rounded-md border border-line bg-raised p-4">
+						<span className="label font-medium">{label}</span>
+						<span className="text-2xl font-medium text-ink">{formatNumber(Number(value))}</span>
 					</li>
 				))}
 			</ul>

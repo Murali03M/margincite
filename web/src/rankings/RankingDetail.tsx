@@ -14,7 +14,7 @@ function columnsFor(host: string | undefined): Column<RankingResult>[] {
 			header: "Result",
 			cell: (row) => (
 				<div className="grid gap-0.5">
-					<span className="break-words font-medium text-slate-900">{row.title}</span>
+					<span className="break-words font-medium text-ink">{row.title}</span>
 					<CrawledLink url={row.url} />
 				</div>
 			),
@@ -37,15 +37,15 @@ export function RankingDetail({ siteId, row }: { siteId: string; row: RankingKey
 	return (
 		<Panel title={`Detail for ${row.keyword}`}>
 			<div className="grid gap-2">
-				<h3 className="text-sm font-bold text-slate-900">Top 10 results at the last check</h3>
+				<h3 className="text-sm font-medium text-ink">Top 10 results at the last check</h3>
 				{row.top.length === 0 ? (
-					<p className="text-sm text-slate-500">No results saved for this keyword yet. Check now to fetch them.</p>
+					<p className="text-sm text-ink-muted">No results saved for this keyword yet. Check now to fetch them.</p>
 				) : (
 					<Table caption={`Top 10 results for ${row.keyword}`} columns={columnsFor(site.data?.host)} rows={row.top.slice(0, 10)} rowKey={(r) => `${r.position}-${r.url}`} />
 				)}
 			</div>
 			<div className="grid gap-2">
-				<h3 className="text-sm font-bold text-slate-900">Position over time</h3>
+				<h3 className="text-sm font-medium text-ink">Position over time</h3>
 				<PositionChart keyword={row.keyword} history={row.history} />
 			</div>
 		</Panel>

@@ -10,11 +10,11 @@ function Progress({ run }: { run: AiRun }) {
 	const total = Math.max(1, run.answers_total);
 	const asking = run.engines.map(engineName).join(", ");
 	return (
-		<div role="status" className="grid gap-2 rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm text-indigo-900">
+		<div role="status" className="grid gap-2 rounded-md border border-line bg-raised p-4 text-sm text-ink">
 			{run.status === "queued" ? (
-				<p className="font-semibold">Waiting to start.</p>
+				<p className="font-medium">Waiting to start.</p>
 			) : (
-				<p className="font-semibold">
+				<p className="font-medium">
 					{run.answers_done} of {run.answers_total} answers
 					{asking ? ` from ${asking}` : ""}.
 				</p>
@@ -61,7 +61,7 @@ export function AiRunPanel({ siteId }: { siteId: string }) {
 					{start.isPending ? "Starting…" : active ? "Running…" : "Run now"}
 				</Button>
 				{last?.status === "completed" && last.finished_at && (
-					<p className="text-xs text-slate-500">Last run finished {shortDate(last.finished_at)}.</p>
+					<p className="text-xs text-ink-muted">Last run finished {shortDate(last.finished_at)}.</p>
 				)}
 			</div>
 			{start.isError && (

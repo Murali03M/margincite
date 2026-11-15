@@ -32,12 +32,12 @@ export function PropertyChooser({ siteId, current, onDone }: { siteId: string; c
 
 	return (
 		<fieldset className="grid gap-3">
-			<legend className="mb-1 text-sm font-semibold text-slate-800">Choose the Search Console property for this site</legend>
+			<legend className="mb-1 text-sm font-medium text-ink">Choose the Search Console property for this site</legend>
 			{properties.data.map((row) => (
-				<label key={row.property} className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 p-3 text-sm has-[:checked]:border-indigo-400 has-[:checked]:bg-indigo-50/40">
+				<label key={row.property} className="flex cursor-pointer items-start gap-2.5 rounded-md border border-line p-3 text-sm has-[:checked]:border-ink has-[:checked]:bg-hover">
 					<input type="radio" name="property" className="mt-1" checked={picked === row.property} onChange={() => setPicked(row.property)} />
 					<span className="min-w-0 break-all">
-						{row.property} <span className="text-xs text-slate-500">({row.permission})</span>
+						{row.property} <span className="text-xs text-ink-muted">({row.permission})</span>
 					</span>
 				</label>
 			))}

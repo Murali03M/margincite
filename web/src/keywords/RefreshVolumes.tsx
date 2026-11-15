@@ -11,7 +11,7 @@ export function RefreshVolumes({ siteId }: { siteId: string }) {
 				Refresh volumes
 			</Button>
 			{refresh.isSuccess && (
-				<p role="status" className="text-xs font-semibold text-emerald-700">
+				<p role="status" className="text-xs font-medium text-ink-soft">
 					Refreshing the search numbers. They appear in the table in a minute or two; reload the page to see them.
 				</p>
 			)}

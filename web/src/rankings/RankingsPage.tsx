@@ -16,16 +16,16 @@ import { Table, type Column } from "../ui/Table";
 import { RankingDetail } from "./RankingDetail";
 import { ARROW, overviewWord, positionText, rankChange } from "./words";
 
-const CHANGE_CLASS = { up: "text-emerald-700", down: "text-rose-700", flat: "text-slate-500", none: "text-slate-500" } as const;
+const CHANGE_CLASS = { up: "text-ink-soft", down: "text-ink-soft", flat: "text-ink-muted", none: "text-ink-muted" } as const;
 const NONE = "–";
 
 function PositionCell({ row }: { row: RankingKeyword }) {
 	const change = rankChange(row);
 	return (
 		<div className="grid justify-items-end gap-0.5">
-			<span className={row.position === null ? "text-sm text-slate-600" : "text-lg font-extrabold text-slate-900"}>{positionText(row)}</span>
+			<span className={row.position === null ? "text-sm text-ink-soft" : "text-lg font-medium text-ink"}>{positionText(row)}</span>
 			{change.text && (
-				<span className={`text-xs font-semibold ${CHANGE_CLASS[change.direction]}`}>
+				<span className={`text-xs font-medium ${CHANGE_CLASS[change.direction]}`}>
 					<span aria-hidden>{ARROW[change.direction]} </span>
 					{change.text}
 				</span>
@@ -36,9 +36,9 @@ function PositionCell({ row }: { row: RankingKeyword }) {
 
 function columnsFor(volumes: Map<string, number | null>, openId: string | null, toggle: (id: string) => void): Column<RankingKeyword>[] {
 	return [
-		{ header: "Keyword", cell: (row) => <span data-keyword className="break-words font-semibold text-slate-900">{row.keyword}</span> },
+		{ header: "Keyword", cell: (row) => <span data-keyword className="break-words font-medium text-ink">{row.keyword}</span> },
 		{ header: "Position", numeric: true, cell: (row) => <PositionCell row={row} /> },
-		{ header: "Landing page", cell: (row) => (row.url ? <CrawledLink url={row.url} /> : <span className="text-slate-400">{NONE}</span>) },
+		{ header: "Landing page", cell: (row) => (row.url ? <CrawledLink url={row.url} /> : <span className="text-ink-muted">{NONE}</span>) },
 		{
 			header: "AI Overview",
 			cell: (row) => {
@@ -105,8 +105,8 @@ export function RankingsPage({ pollMs }: { pollMs?: number }) {
 	return (
 		<div className="grid gap-6">
 			<div>
-				<h2 className="text-xl font-bold text-slate-900">Rankings</h2>
-				<p className="mt-0.5 text-xs text-slate-500">
+				<h2 className="text-[15px] font-medium text-ink">Rankings</h2>
+				<p className="mt-0.5 text-xs text-ink-muted">
 					Where your site appears in Google for each keyword.
 					{data.checked_at ? ` Checked ${shortDate(data.checked_at)} for ${loc.country}, ${loc.language}, ${loc.device}.` : ""} Positions are a snapshot
 					of the results on that day and can differ from what one person sees.

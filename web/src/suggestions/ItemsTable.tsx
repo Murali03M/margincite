@@ -13,17 +13,17 @@ function Target({ item }: { item: SuggestionItem }) {
 	return item.target_kind === "page" ? (
 		<CrawledLink url={item.target} />
 	) : (
-		<span className="break-all font-mono text-xs text-slate-700">{item.target}</span>
+		<span className="break-all mono text-ink-soft">{item.target}</span>
 	);
 }
 
 function Evidence({ evidence }: { evidence: Record<string, unknown> }) {
 	const lines = evidenceLines(evidence);
-	if (lines.length === 0) return <span className="text-xs text-slate-400">No details recorded.</span>;
+	if (lines.length === 0) return <span className="text-xs text-ink-muted">No details recorded.</span>;
 	return (
-		<ul className="grid gap-1 text-xs text-slate-600">
+		<ul className="grid gap-1 text-xs text-ink-soft">
 			{lines.map((line, index) => (
-				<li key={`${index}-${line}`} className="rounded bg-slate-50 px-2 py-0.5 font-mono text-[11px] border border-slate-100">
+				<li key={`${index}-${line}`} className="rounded-md bg-canvas px-2 py-0.5 mono text-[11px] border border-line">
 					{line}
 				</li>
 			))}
@@ -51,7 +51,7 @@ export function ItemsTable({ items, onChange }: Props) {
 		},
 		{
 			header: "First seen",
-			cell: (item) => <span className="text-xs text-slate-500 font-medium">{shortDate(item.first_seen)}</span>,
+			cell: (item) => <span className="text-xs text-ink-muted font-medium">{shortDate(item.first_seen)}</span>,
 		},
 		{ header: "Evidence", cell: (item) => <Evidence evidence={item.evidence} /> },
 		{

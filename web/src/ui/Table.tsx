@@ -16,7 +16,7 @@ type TableProps<T> = {
 };
 
 /**
- * A sleek card-enclosed table with refined borders, hover transitions, and accessible keyboard scroll.
+ * A thin-bordered table. It scrolls sideways inside its own box, by keyboard too.
  */
 export function Table<T>({ caption, columns, rows, rowKey }: TableProps<T>) {
 	return (
@@ -24,7 +24,7 @@ export function Table<T>({ caption, columns, rows, rowKey }: TableProps<T>) {
 			role="region"
 			aria-label={caption}
 			tabIndex={0}
-			className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs focus-visible:ring-2 focus-visible:ring-indigo-500/30"
+			className="overflow-x-auto rounded-md border border-line bg-raised"
 		>
 			<table className="data-table">
 				<caption className="sr-only">{caption}</caption>

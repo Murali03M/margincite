@@ -51,7 +51,7 @@ function columnsFor(siteId: string, firstRank: number, rows: SuggestionOut[]): C
 			header: "Rank",
 			numeric: true,
 			cell: (row) => (
-				<span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-slate-100 text-xs font-semibold text-slate-600">
+				<span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-hover text-xs font-medium text-ink-soft">
 					{firstRank + rows.indexOf(row)}
 				</span>
 			),
@@ -59,7 +59,7 @@ function columnsFor(siteId: string, firstRank: number, rows: SuggestionOut[]): C
 		{
 			header: "Suggestion",
 			cell: (row) => (
-				<Link to={`/suggestions/${row.id}?site=${siteId}`} className="font-semibold text-slate-900 hover:text-indigo-600 transition-colors">
+				<Link to={`/suggestions/${row.id}?site=${siteId}`} className="font-medium text-ink hover:underline transition-colors">
 					{row.title}
 				</Link>
 			),
@@ -77,7 +77,7 @@ function columnsFor(siteId: string, firstRank: number, rows: SuggestionOut[]): C
 			header: "Open",
 			numeric: true,
 			cell: (row) => (
-				<span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+				<span className="inline-flex items-center rounded-md bg-hover px-2 py-0.5 text-xs font-medium text-ink-soft">
 					{row.open}
 				</span>
 			),
@@ -95,8 +95,8 @@ export function SuggestionsPage() {
 		<div className="grid gap-6">
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div>
-					<h2 className="text-xl font-bold text-slate-900">Suggestions</h2>
-					<p className="text-xs text-slate-500 mt-0.5">Ranked actionable fixes across technical SEO, AI readiness, and content</p>
+					<h2 className="text-[15px] font-medium text-ink">Suggestions</h2>
+					<p className="text-xs text-ink-muted mt-0.5">Ranked actionable fixes across technical SEO, AI readiness, and content</p>
 				</div>
 				<div className="flex flex-wrap items-center gap-3">
 					<SelectField label="Status" value={filters.status} options={STATUSES} onChange={(status) => filters.show({ status, page: 1 })} />

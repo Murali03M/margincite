@@ -10,7 +10,7 @@ export function Refusal({ error }: { error: unknown }) {
 			{error instanceof ApiError && error.status === 422 && (
 				<>
 					{" "}
-					<Link to="/settings" className="font-semibold text-indigo-600">
+					<Link to="/settings" className="font-medium text-ink">
 						Settings
 					</Link>
 				</>

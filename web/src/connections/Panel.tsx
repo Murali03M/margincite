@@ -12,7 +12,7 @@ export function MissingSettings({ names, why }: { names: string[]; why: string }
 			{names.map((name, index) => (
 				<span key={name}>
 					{index > 0 && (index === names.length - 1 ? " and " : ", ")}
-					<code className="font-semibold">{name}</code>
+					<code className="font-medium">{name}</code>
 				</span>
 			))}{" "}
 			in <code>backend/.env</code>, then restart the backend. {why}
@@ -26,8 +26,8 @@ export function DisconnectButton({ busy, error, onConfirm }: { busy: boolean; er
 	return (
 		<div className="grid gap-2">
 			{asking ? (
-				<div className="grid gap-2 rounded-lg border border-rose-200 bg-rose-50/50 p-3">
-					<p className="text-sm text-rose-900">Disconnecting deletes the synced numbers and the stored key or token. Continue?</p>
+				<div className="grid gap-2 rounded-md border border-line bg-raised p-3">
+					<p className="text-sm text-ink">Disconnecting deletes the synced numbers and the stored key or token. Continue?</p>
 					<div className="flex gap-2">
 						<Button compact busy={busy} onClick={onConfirm}>
 							Yes, disconnect

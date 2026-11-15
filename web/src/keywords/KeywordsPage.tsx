@@ -23,12 +23,12 @@ const number = (value: number | null) => (value === null ? NONE : formatNumber(v
 
 function columnsFor(siteId: string): Column<Keyword>[] {
 	return [
-		{ header: "Keyword", cell: (row) => <span className="break-words font-semibold text-slate-900">{row.keyword}</span> },
+		{ header: "Keyword", cell: (row) => <span className="break-words font-medium text-ink">{row.keyword}</span> },
 		{
 			header: "Target page",
-			cell: (row) => (row.target_url ? <span className="break-all">{row.target_url}</span> : <span className="text-slate-400">{NONE}</span>),
+			cell: (row) => (row.target_url ? <span className="break-all">{row.target_url}</span> : <span className="text-ink-muted">{NONE}</span>),
 		},
-		{ header: "Landing page", cell: (row) => (row.landing_url ? <CrawledLink url={row.landing_url} /> : <span className="text-slate-400">{NONE}</span>) },
+		{ header: "Landing page", cell: (row) => (row.landing_url ? <CrawledLink url={row.landing_url} /> : <span className="text-ink-muted">{NONE}</span>) },
 		{ header: "How it was chosen", cell: (row) => (row.landing_source ? SOURCE_WORDS[row.landing_source] : "Chosen after the first crawl") },
 		{ header: "Position", numeric: true, cell: (row) => (row.position === null ? NONE : row.position.toFixed(1)) },
 		{ header: "Clicks", numeric: true, cell: (row) => number(row.clicks) },
@@ -49,8 +49,8 @@ export function KeywordsPage() {
 		<div className="grid gap-6">
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div>
-					<h2 className="text-xl font-bold text-slate-900">Keywords</h2>
-					<p className="mt-0.5 text-xs text-slate-500">The searches you want to be found for. Up to 50. The next crawl checks them.</p>
+					<h2 className="text-[15px] font-medium text-ink">Keywords</h2>
+					<p className="mt-0.5 text-xs text-ink-muted">The searches you want to be found for. Up to 50. The next crawl checks them.</p>
 				</div>
 				<RefreshVolumes siteId={id} />
 			</div>
@@ -63,19 +63,19 @@ export function KeywordsPage() {
 			{keywords.data && keywords.data.length > 0 && (
 				<div className="grid gap-3">
 					{keywords.data.every((row) => row.position === null) && (
-						<p className="text-xs leading-relaxed text-slate-500">
+						<p className="text-xs leading-relaxed text-ink-muted">
 							Position, clicks and impressions come from Google Search Console (last 28 days). They appear once it is connected
 							and has synced; see{" "}
-							<Link to={`/sites/${id}/connections`} className="font-semibold text-indigo-600">
+							<Link to={`/sites/${id}/connections`} className="font-medium text-ink">
 								Connections
 							</Link>
 							.
 						</p>
 					)}
 					{keywords.data.every((row) => row.search_volume == null) && (
-						<p className="text-xs leading-relaxed text-slate-500">
+						<p className="text-xs leading-relaxed text-ink-muted">
 							Search volume, competition and cost per click come from DataForSEO. Add it in{" "}
-							<Link to="/settings" className="font-semibold text-indigo-600">
+							<Link to="/settings" className="font-medium text-ink">
 								Settings
 							</Link>
 							, then press Refresh volumes. These are estimates.

@@ -51,7 +51,7 @@ function SettingsForm({ siteId, initial }: { siteId: string; initial: AiSettings
 				<Button type="submit" busy={save.isPending}>
 					Save settings
 				</Button>
-				{save.isSuccess && <p role="status" className="text-xs font-semibold text-emerald-700">Saved.</p>}
+				{save.isSuccess && <p role="status" className="text-xs font-medium text-ink-soft">Saved.</p>}
 			</div>
 			{save.isError && (
 				<p role="alert" className="notice">

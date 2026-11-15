@@ -30,11 +30,11 @@ export function PageSpeedPanel({ pagespeed, locked }: { pagespeed: Settings["pag
 
 	return (
 		<Panel title="Page speed">
-			<p className="text-sm leading-relaxed text-slate-600">
+			<p className="text-sm leading-relaxed text-ink-soft">
 				Page speed checks use Google PageSpeed Insights and work without setup. A key is optional: add one if checks start failing because
 				Google's shared allowance has run out. It is free from Google Cloud.
 			</p>
-			<p className="text-xs text-slate-600">
+			<p className="text-xs text-ink-soft">
 				API key: <KeyState set={pagespeed.key_set} source={pagespeed.source} />
 			</p>
 			<form onSubmit={(event) => void submit(event)} noValidate className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">

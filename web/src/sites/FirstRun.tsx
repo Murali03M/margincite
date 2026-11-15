@@ -40,32 +40,28 @@ export function FirstRun({ sites }: { sites: Site[] }) {
 	const doneCount = required.filter((step) => step.done).length;
 
 	return (
-		<section aria-label="Get set up" className="grid gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5 shadow-xs">
+		<section aria-label="Get set up" className="grid gap-3 rounded-md border border-line bg-raised p-4">
 			<div className="flex flex-wrap items-baseline justify-between gap-2">
-				<h2 className="text-base font-bold text-slate-900">Get set up</h2>
-				<p className="text-xs font-semibold text-slate-600">{`${doneCount} of ${required.length} steps done`}</p>
+				<h2 className="text-[15px] font-medium text-ink">Get set up</h2>
+				<p className="text-xs font-medium text-ink-soft">{`${doneCount} of ${required.length} steps done`}</p>
 			</div>
 			<ol className="grid gap-2">
 				{steps.map((step) => (
 					<li key={step.label} className="flex items-start gap-3 text-sm">
 						<span
 							aria-hidden
-							className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-								step.done ? "bg-emerald-500 text-white" : "border border-slate-300 bg-white text-transparent"
-							}`}
-						>
-							✓
-						</span>
+							className={`dot mt-2 ${step.done ? "dot-good" : "dot-info"}`}
+						/>
 						<span className="grid gap-0.5">
 							{step.done ? (
-								<span className="font-semibold text-slate-500 line-through">{step.label}</span>
+								<span className="font-medium text-ink-muted line-through">{step.label}</span>
 							) : (
-								<Link to={step.to} className="font-semibold text-indigo-600 hover:text-indigo-700">
+								<Link to={step.to} className="font-medium text-ink hover:underline">
 									{step.label}
 								</Link>
 							)}
-							<span className="text-xs text-slate-500">{step.done ? "Done" : "To do"}</span>
-							{step.note && !step.done && <span className="text-xs text-slate-500">{step.note}</span>}
+							<span className="text-xs text-ink-muted">{step.done ? "Done" : "To do"}</span>
+							{step.note && !step.done && <span className="text-xs text-ink-muted">{step.note}</span>}
 						</span>
 					</li>
 				))}

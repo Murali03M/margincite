@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { keyword, metrics, settingsReady, siteSettings, speedReport } from "./fixtures";
+import { keyword, metrics, settingsReady, siteSettings, speedReport, summary } from "./fixtures";
 
 export const GOOD_TOKEN = "good-token";
 
@@ -24,6 +24,9 @@ export const defaultHandlers = [
 			? ok(me)
 			: fail(401, "Token not recognised"),
 	),
+	// The sidebar lists the sites with their score and open count on every signed-in screen.
+	http.get("/api/v1/sites", () => ok([])),
+	http.get("/api/v1/sites/:id/summary", () => ok(summary())),
 	// Every site page and card reads the metrics; a test that cares overrides this.
 	http.get("/api/v1/sites/:id/metrics", () => ok(metrics())),
 	// The sites list reads these for its first-run guide, and the checks and AI tabs for their panels.

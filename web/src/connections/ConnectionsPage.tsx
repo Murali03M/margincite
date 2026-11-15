@@ -16,12 +16,12 @@ export function ConnectionsPage() {
 	return (
 		<div className="mx-auto grid max-w-3xl gap-6">
 			<div>
-				<h2 className="text-xl font-bold text-slate-900">Connections</h2>
-				<p className="mt-0.5 text-xs text-slate-500">Where the numbers on the project card come from.</p>
+				<h2 className="text-[15px] font-medium text-ink">Connections</h2>
+				<p className="mt-0.5 text-xs text-ink-muted">Where the numbers on the project card come from.</p>
 			</div>
 			{returned &&
 				(returned.kind === "connected" ? (
-					<p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800">
+					<p role="status" className="rounded-md border border-line bg-raised px-4 py-2.5 text-sm font-medium text-ink">
 						{returned.message}
 					</p>
 				) : (

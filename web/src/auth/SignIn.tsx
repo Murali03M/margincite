@@ -38,15 +38,15 @@ export function SignIn() {
 	}
 
 	return (
-		<div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-			<main className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-8 shadow-sm grid gap-6">
+		<div className="min-h-screen flex items-center justify-center bg-canvas p-4">
+			<main className="w-full max-w-md rounded-md border border-line bg-raised p-8 grid gap-6">
 				<div className="flex justify-center pb-2">
 					<Logo />
 				</div>
 				<div className="text-center">
-					<h1 className="text-2xl font-bold text-slate-900 tracking-tight">Sign in</h1>
-					<p className="mt-2 text-xs text-slate-500 leading-relaxed">
-						This is the development sign-in. Paste the access token from <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-slate-700">backend/.env</code>. It is kept in
+					<h1 className="text-lg font-medium text-ink">Sign in</h1>
+					<p className="mt-2 text-xs text-ink-muted leading-relaxed">
+						This is the development sign-in. Paste the access token from <code className="rounded-md bg-hover px-1 py-0.5 mono text-ink-soft">backend/.env</code>. It is kept in
 						this browser tab only, and it is gone when you close the tab.
 					</p>
 				</div>

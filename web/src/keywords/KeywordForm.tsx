@@ -31,7 +31,7 @@ export function KeywordForm({ siteId }: { siteId: string }) {
 	}
 
 	return (
-		<form onSubmit={(event) => void submit(event)} noValidate className="grid gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:grid-cols-[1fr_1fr_auto] sm:items-start">
+		<form onSubmit={(event) => void submit(event)} noValidate className="grid gap-4 rounded-md border border-line bg-raised p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-start">
 			<Field label="Keyword" value={keyword} maxLength={100} autoComplete="off" onChange={(event) => setKeyword(event.target.value)} />
 			<Field
 				label="Target page (optional)"

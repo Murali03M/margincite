@@ -28,7 +28,7 @@ export function CrawlerPanel({ crawler }: { crawler: Settings["crawler"] }) {
 
 	return (
 		<Panel title="Crawler">
-			<p className="text-sm leading-relaxed text-slate-600">
+			<p className="text-sm leading-relaxed text-ink-soft">
 				Crawling needs a contact address, an email or a web address. The crawler shows it to site owners in its user agent, so they know
 				who is visiting and can reach you if it causes a problem.
 			</p>
@@ -46,12 +46,12 @@ export function CrawlerPanel({ crawler }: { crawler: Settings["crawler"] }) {
 				</Button>
 			</form>
 			{saved && (
-				<p role="status" className="text-xs font-semibold text-emerald-700">
+				<p role="status" className="text-xs font-medium text-ink-soft">
 					Saved
 				</p>
 			)}
 			{crawler.contact && crawler.contact_source === "environment" && (
-				<p className="text-xs text-slate-500">The current address comes from the server file. Saving here replaces it.</p>
+				<p className="text-xs text-ink-muted">The current address comes from the server file. Saving here replaces it.</p>
 			)}
 		</Panel>
 	);

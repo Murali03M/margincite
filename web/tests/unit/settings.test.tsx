@@ -376,7 +376,7 @@ test("usage with no calls, and usage that fails with Retry", async () => {
 			return calls === 1 ? fail(500, "Usage could not be read.") : ok([{ source: "dataforseo", kind: "serp", calls: 1, estimated_cost_usd: 0.1, day: "2026-11-14" }]);
 		}),
 	);
-	await userEvent.click(screen.getByRole("link", { name: "Sites" }));
+	await userEvent.click(screen.getByRole("link", { name: "Margincite, home" }));
 	await userEvent.click(await screen.findByRole("link", { name: "Settings" }));
 	const usage = within(await screen.findByRole("region", { name: "Usage" }));
 	expect(await usage.findByText("Usage could not be read.")).toBeInTheDocument();

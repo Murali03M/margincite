@@ -30,10 +30,10 @@ export function totals(rows: UsageRow[]): Total[] {
 }
 
 const columns: Column<Total>[] = [
-	{ header: "Source", cell: (row) => <span className="font-semibold text-slate-900">{sourceName(row.source)}</span> },
+	{ header: "Source", cell: (row) => <span className="font-medium text-ink">{sourceName(row.source)}</span> },
 	{ header: "Used for", cell: (row) => <span className="break-words">{row.kind}</span> },
 	{ header: "Calls", numeric: true, cell: (row) => formatNumber(row.calls) },
-	{ header: "Estimated cost", numeric: true, cell: (row) => (row.cost === null ? <span className="text-slate-500">No estimate</span> : formatMoney(row.cost)) },
+	{ header: "Estimated cost", numeric: true, cell: (row) => (row.cost === null ? <span className="text-ink-muted">No estimate</span> : formatMoney(row.cost)) },
 ];
 
 /** What the paid and metered sources were used for in the last 30 days. */
@@ -42,19 +42,19 @@ export function UsagePanel() {
 	let body;
 	if (usage.isPending) body = <Loading label="Loading the usage…" />;
 	else if (usage.isError) body = <ErrorState message={errorMessage(usage.error)} onRetry={() => void usage.refetch()} />;
-	else if (usage.data.length === 0) body = <p className="text-sm text-slate-500">No paid calls in the last 30 days.</p>;
+	else if (usage.data.length === 0) body = <p className="text-sm text-ink-muted">No paid calls in the last 30 days.</p>;
 	else
 		body = (
 			<>
 				<Table caption="Calls and estimated cost by source" columns={columns} rows={totals(usage.data)} rowKey={(row) => row.key} />
-				<p className="text-xs text-slate-500">
+				<p className="text-xs text-ink-muted">
 					Costs are estimates worked out from each source's published prices. Your provider's invoice is the real figure.
 				</p>
 			</>
 		);
 	return (
 		<Panel title="Usage">
-			<p className="text-sm text-slate-600">Calls Margincite made in the last 30 days, and roughly what they cost.</p>
+			<p className="text-sm text-ink-soft">Calls Margincite made in the last 30 days, and roughly what they cost.</p>
 			{body}
 		</Panel>
 	);

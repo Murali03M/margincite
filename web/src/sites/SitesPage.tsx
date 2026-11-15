@@ -12,12 +12,12 @@ import { FirstRun } from "./FirstRun";
 /** The site's name, last crawl and open suggestions, from its summary. */
 function CardFacts({ siteId }: { siteId: string }) {
 	const summary = useSummary(siteId);
-	if (summary.isPending) return <span className="text-xs text-slate-400">…</span>;
-	if (summary.isError) return <span className="text-xs text-slate-400">Not loaded</span>;
+	if (summary.isPending) return <span className="text-xs text-ink-muted">…</span>;
+	if (summary.isError) return <span className="text-xs text-ink-muted">Not loaded</span>;
 	return (
-		<span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+		<span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
 			<span>{crawlWord(summary.data.latest_crawl)}</span>
-			<span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 font-semibold text-amber-700 ring-1 ring-inset ring-amber-600/20">
+			<span className="inline-flex items-center rounded-md bg-raised px-2 py-0.5 font-medium text-ink-soft">
 				{summary.data.counts.open} open suggestions
 			</span>
 		</span>
@@ -27,9 +27,9 @@ function CardFacts({ siteId }: { siteId: string }) {
 /** One site: its name and the project card. */
 function SiteCard({ site }: { site: Site }) {
 	return (
-		<article className="grid gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+		<article className="grid gap-4 rounded-md border border-line bg-raised p-5">
 			<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-				<Link to={`/sites/${site.id}`} className="break-all text-lg font-bold text-slate-900 transition-colors hover:text-indigo-600">
+				<Link to={`/sites/${site.id}`} className="break-all text-lg font-medium text-ink transition-colors hover:underline">
 					{site.host}
 				</Link>
 				<CardFacts siteId={site.id} />
@@ -71,8 +71,8 @@ export function SitesPage() {
 			<FirstRun sites={sites.data} />
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div>
-					<h1 className="text-2xl font-bold tracking-tight text-slate-900">Your sites</h1>
-					<p className="text-xs text-slate-500 mt-1">Websites monitored for classic SEO and AI answer engine (GEO) readiness</p>
+					<h1 className="text-lg font-medium text-ink">Your sites</h1>
+					<p className="text-xs text-ink-muted mt-1">Websites monitored for classic SEO and AI answer engine (GEO) readiness</p>
 				</div>
 				<ButtonLink to="/sites/new">
 					<svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4" aria-hidden>

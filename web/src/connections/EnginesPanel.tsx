@@ -8,25 +8,25 @@ import { Panel } from "./Panel";
 export function EnginesPanel({ server }: { server: Integrations }) {
 	return (
 		<Panel title="AI engines">
-			<p className="text-xs text-slate-500">
+			<p className="text-xs text-ink-muted">
 				An engine without a key is simply off. Add or replace keys in{" "}
-				<Link to="/settings" className="font-semibold text-indigo-600">
+				<Link to="/settings" className="font-medium text-ink">
 					Settings
 				</Link>
 				.
 			</p>
-			<ul aria-label="AI engines" className="divide-y divide-slate-100">
+			<ul aria-label="AI engines" className="divide-y divide-line">
 				{ENGINES.map((engine) => {
 					const row = server.engines.find((item) => item.engine === engine.id);
 					const on = row?.configured ?? false;
 					return (
 						<li key={engine.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
 							<div className="grid gap-0.5">
-								<span className="text-sm font-semibold text-slate-900">{engine.name}</span>
+								<span className="text-sm font-medium text-ink">{engine.name}</span>
 								{on ? (
-									<span className="text-xs text-slate-500">Model {row?.model}</span>
+									<span className="text-xs text-ink-muted">Model {row?.model}</span>
 								) : (
-									<span className="text-xs text-slate-500">Add a key in Settings to turn it on.</span>
+									<span className="text-xs text-ink-muted">Add a key in Settings to turn it on.</span>
 								)}
 							</div>
 							<StatusTag tone={on ? "course" : "line"}>{on ? "Set up" : "Not set up"}</StatusTag>
