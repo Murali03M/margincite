@@ -18,6 +18,7 @@ pub mod metrics;
 pub mod secrets;
 pub mod settings;
 pub mod sites;
+pub mod speed;
 pub mod suggestions;
 pub mod usage;
 pub mod workspaces;
@@ -27,6 +28,7 @@ use auth::{Authenticator, DevTokenAuthenticator};
 use config::Config;
 use integrations::bing::BingClient;
 use integrations::google::{GoogleClient, GoogleHosts};
+use integrations::pagespeed::PageSpeedClient;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -36,6 +38,8 @@ pub struct AppState {
     pub google: Arc<GoogleClient>,
     /// Talks to Bing Webmaster Tools. Tests swap in one that points at a mock.
     pub bing: Arc<BingClient>,
+    /// Talks to PageSpeed Insights. Tests swap in one that points at a mock.
+    pub pagespeed: Arc<PageSpeedClient>,
     /// Builds each workspace's AI engines. Tests swap in one that points at a mock.
     pub engines: Arc<EngineFactory>,
     /// DataForSEO's address. Tests swap in a mock.
@@ -59,6 +63,7 @@ impl AppState {
             config,
             google: Arc::new(GoogleClient::new(GoogleHosts::production())),
             bing: Arc::new(BingClient::production()),
+            pagespeed: Arc::new(PageSpeedClient::production()),
             engines,
             dataforseo_base: settings::test_provider::DATAFORSEO_BASE.to_string(),
             auth,
@@ -80,6 +85,14 @@ impl AppState {
     /// The same state talking to a different Bing address. For tests.
     pub fn with_bing(mut self, base_url: &str) -> Self {
         self.bing = Arc::new(BingClient::new(base_url));
+        self
+    }
+}
+
+impl AppState {
+    /// The same state talking to a different PageSpeed address. For tests.
+    pub fn with_pagespeed(mut self, base_url: &str) -> Self {
+        self.pagespeed = Arc::new(PageSpeedClient::new(base_url));
         self
     }
 }

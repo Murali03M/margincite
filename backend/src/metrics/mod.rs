@@ -9,6 +9,7 @@ pub mod backlinks;
 pub mod organic;
 pub mod routes;
 pub mod site_health;
+pub mod speed;
 pub mod visibility;
 
 use serde::Serialize;
@@ -40,6 +41,7 @@ pub struct Metrics {
     pub visibility: visibility::Visibility,
     pub organic: organic::Organic,
     pub backlinks: backlinks::Backlinks,
+    pub speed: speed::Speed,
 }
 
 pub async fn load(pool: &PgPool, workspace_id: Uuid, site_id: Uuid) -> Metrics {
@@ -68,6 +70,11 @@ pub async fn load(pool: &PgPool, workspace_id: Uuid, site_id: Uuid) -> Metrics {
             "backlinks",
             site_id,
             backlinks::load(pool, workspace_id, site_id).await,
+        ),
+        speed: settle(
+            "speed",
+            site_id,
+            speed::load(pool, workspace_id, site_id).await,
         ),
     }
 }

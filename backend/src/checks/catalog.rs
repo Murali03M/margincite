@@ -12,6 +12,8 @@ pub enum Need {
     SearchConsole,
     /// A completed AI visibility run.
     AiRun,
+    /// At least one page speed result without an error.
+    Speed,
 }
 
 impl Need {
@@ -21,6 +23,7 @@ impl Need {
             Need::Keywords => "Add target keywords to run this check.",
             Need::SearchConsole => "Connect Google Search Console to run this check.",
             Need::AiRun => "Run an AI visibility check to see this.",
+            Need::Speed => "Run a page speed check to see this.",
         }
     }
 }
@@ -31,6 +34,7 @@ pub struct Available {
     pub keywords: bool,
     pub search_console: bool,
     pub ai_run: bool,
+    pub speed: bool,
 }
 
 impl Available {
@@ -39,6 +43,7 @@ impl Available {
             Need::Keywords => self.keywords,
             Need::SearchConsole => self.search_console,
             Need::AiRun => self.ai_run,
+            Need::Speed => self.speed,
         }
     }
 }
@@ -341,6 +346,24 @@ static CHECKS: &[CheckDef] = &[
         "In the latest AI visibility check, none of the assistants asked this question mentioned your site or cited one of its pages in their answer. This is a sample of what assistants said on one day, and answers change from run to run.",
         "Read the answers to see which sites were cited instead. Make sure a page on your site answers this question plainly, with the facts people look for, and that it is easy to find from your other pages.",
     ), AI_RUN),
+    needing(def(
+        "speed_slow_lcp", T, 2, 3,
+        "Pages where the main content loads slowly",
+        "On a phone, the largest piece of content on these pages takes more than 2.5 seconds to appear, according to Google PageSpeed Insights. Slow pages lose visitors.",
+        "Compress and resize the largest image, remove scripts that block the page from drawing, and ask your host about caching.",
+    ), SPEED),
+    needing(def(
+        "speed_layout_shift", T, 2, 2,
+        "Pages where the layout jumps while loading",
+        "Google PageSpeed Insights measures a layout shift above 0.1 on a phone, which means content moves around as the page loads and visitors click the wrong thing.",
+        "Give images, ads and embeds a set width and height, and avoid adding content above what is already showing.",
+    ), SPEED),
+    needing(def(
+        "speed_slow_interaction", T, 2, 3,
+        "Pages that react slowly to taps and clicks",
+        "On a phone, these pages take too long to respond to a tap. This uses Google's real-visitor figure for interaction (over 200 ms) when there is one, and otherwise the lab test's blocking time (over 300 ms).",
+        "Cut or delay scripts you do not need on first load, and split long-running scripts into smaller pieces.",
+    ), SPEED),
     def(
         "answer_no_question_headings", AI, 1, 2,
         "Pages with no heading phrased as a question",
@@ -389,3 +412,4 @@ const KEYWORDS: &[Need] = &[Need::Keywords];
 const SEARCH: &[Need] = &[Need::SearchConsole];
 const SEARCH_KEYWORDS: &[Need] = &[Need::Keywords, Need::SearchConsole];
 const AI_RUN: &[Need] = &[Need::AiRun];
+const SPEED: &[Need] = &[Need::Speed];

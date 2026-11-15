@@ -179,6 +179,22 @@ pub struct AiData {
     pub answers: Vec<AiAnswerView>,
 }
 
+/// One page's PageSpeed numbers. Unknown ones are `None`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SpeedPage {
+    pub url: String,
+    pub lcp_ms: Option<i32>,
+    pub cls: Option<f64>,
+    pub inp_ms: Option<i32>,
+    pub tbt_ms: Option<i32>,
+}
+
+/// The site's latest PageSpeed results.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SpeedData {
+    pub pages: Vec<SpeedPage>,
+}
+
 /// Everything a crawl found, loaded once and read by every check.
 #[derive(Debug, Clone)]
 pub struct CrawlContext {
@@ -192,6 +208,8 @@ pub struct CrawlContext {
     pub search: Option<SearchData>,
     /// `None` until an AI visibility run has completed.
     pub ai: Option<AiData>,
+    /// `None` until a page has been tested without an error.
+    pub speed: Option<SpeedData>,
     /// The site's host, without `www.`.
     pub site_host: String,
 }
@@ -306,6 +324,7 @@ pub mod fixtures {
             keywords: vec![],
             search: None,
             ai: None,
+            speed: None,
             site_host: "example.com".into(),
         }
     }

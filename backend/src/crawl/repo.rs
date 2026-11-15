@@ -595,6 +595,7 @@ pub async fn load_context(
         search: crate::integrations::google::search::load_search_data(pool, workspace_id, site_id)
             .await?,
         ai: crate::ai::answers::load_ai_data(pool, workspace_id, site_id).await?,
+        speed: crate::speed::repo::load_speed_data(pool, workspace_id, site_id).await?,
         site_host,
     })
 }

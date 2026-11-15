@@ -93,6 +93,10 @@ The crawler contact (Settings, or `CRAWLER_CONTACT`) is sent on every request th
 
 Besides the technical and content checks, seven answer-readiness checks (question headings, a short opening, lists and tables, outside sources, Article, Organization and FAQ structured data) read only the crawled pages. A page crawled before they existed is skipped until the next crawl. `API.md` lists them.
 
+## Page speed
+
+Page speed comes from Google PageSpeed Insights and needs no setup; an API key in Settings (or `PAGESPEED_API_KEY`) only raises the request limit. It tests the home page and four other pages after each crawl, or on demand. In tests PageSpeed is a local mock like every other outside service.
+
 ## Tests
 
 Tests never contact a real website. Crawls in tests target a local fake site.

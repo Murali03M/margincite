@@ -502,6 +502,7 @@ async fn finish_now(
                 crawl.site_id,
             )
             .await;
+            crate::speed::run::enqueue_after_crawl(&deps.pool, workspace_id, crawl.site_id).await;
         }
         repo::trim_old_text(&deps.pool, workspace_id, crawl.site_id).await?;
     }

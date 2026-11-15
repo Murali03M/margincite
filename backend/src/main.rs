@@ -8,6 +8,7 @@ use margincite::crawl::runner::{CrawlDeps, CrawlJob, CrawlSettings};
 use margincite::integrations::bing::sync::BingSyncJob;
 use margincite::integrations::google::sync::GoogleSyncJob;
 use margincite::jobs::queue::Lane;
+use margincite::speed::run::SpeedRunJob;
 use margincite::jobs::worker::{self, JobHandler, Timing};
 use margincite::{service, AppState};
 use tokio_util::sync::CancellationToken;
@@ -113,6 +114,11 @@ async fn run_workers(state: AppState, shutdown: CancellationToken) {
             state.pool.clone(),
             state.config.clone(),
             state.bing.clone(),
+        )),
+        Arc::new(SpeedRunJob::new(
+            state.pool.clone(),
+            state.config.clone(),
+            state.pagespeed.clone(),
         )),
         Arc::new(AiRunJob::new(
             state.pool.clone(),

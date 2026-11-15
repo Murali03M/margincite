@@ -3,6 +3,7 @@
 
 pub mod bing;
 pub mod google;
+pub mod pagespeed;
 pub mod status;
 
 use axum::Router;

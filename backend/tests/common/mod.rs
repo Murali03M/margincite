@@ -129,6 +129,7 @@ async fn spawn(
         // DataForSEO lives beside Bing on the same mock server.
         let root = base.trim_end_matches("/bing/").to_string();
         state = state.with_dataforseo(&format!("{root}/dataforseo"));
+        state = state.with_pagespeed(&format!("{root}/pagespeed"));
         state = state.with_bing(&base);
     }
     tokio::spawn(async move {
@@ -153,6 +154,9 @@ pub mod google;
 
 #[allow(dead_code)]
 pub mod ai;
+
+#[allow(dead_code)]
+pub mod speed;
 
 #[allow(dead_code)]
 pub mod suggestions;

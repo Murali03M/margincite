@@ -226,7 +226,8 @@ A sync runs as a `bing_sync` job: connecting, "Sync now" and a weekly schedule e
                clicks_previous, keywords_previous: int | null,
                daily: [{ date, clicks, impressions }], source: "search_console", reason: string | null },
     backlinks: { total, linked_pages: int | null, top_pages: [{ url, count }], source: "bing",
-                 synced_at: string | null, reason: string | null } }
+                 synced_at: string | null, reason: string | null },
+    speed: { performance: int | null, checked_at: string | null, reason: string | null } }
   ```
 
   Every block is computed on its own. A number that cannot be shown is `null` with a plain `reason`; a block whose query fails is `null` with `"Could not load this number right now."` and the others are unaffected.
@@ -235,7 +236,19 @@ A sync runs as a `bing_sync` job: connecting, "Sync now" and a weekly schedule e
   - `organic`: from Search Console, last 28 days against the 28 before. `clicks` and `impressions` are the sum of the daily series over the 28 days ending on its latest day. `keywords` is the distinct queries with impressions and `avg_position` is averaged by impressions. `daily` is up to 90 days, oldest first, `date` as `YYYY-MM-DD`. The previous values come from the same daily series. Hidden (anonymised) queries are in the daily totals but not in `keywords` or `avg_position`.
   - `visibility`: the share of the site's target keywords whose average position (over every page, weighted by impressions) is 10 or better, rounded to one decimal. `keywords` is how many target keywords there are. A keyword Search Console never showed counts as not in the top ten.
   - `backlinks`: from Bing Webmaster Tools. `total` is the sum of the link counts, `linked_pages` the number of linked pages, `top_pages` the five most linked, `synced_at` the last sync. `null` with a `reason` when Bing is not connected ("Connect Bing Webmaster Tools to see backlinks."), needs reconnecting, or has not finished its first sync. A synced site with no links is `0`, not `null`.
+  - `speed`: the PageSpeed Insights performance score (0 to 100, on a phone) of the home page, or the rounded average of the tested pages when the home page has none. `null` with a `reason` before the first test. See Page speed.
   - `ai_visibility`: from the latest completed AI run. `answers` counts answers that have no error; `percent` is the share of them that mention or cite the site (one decimal), `mentions` those that mention it, `citations` those that cite one of its pages, `last_run_at` when that run finished. `engines` lists only engines that gave at least one answer, in the order claude, chatgpt, grok, gemini, perplexity; each `percent` uses the same rule over that engine's answers and `mentions` counts that engine's mentions. Before any run completes, `percent`, `mentions` and `citations` are `null`, `answers` is 0, and `reason` is "Run an AI visibility check to see this."; when the newest run failed and none has completed, the reason says no engine could answer.
+
+## Page speed
+
+Google PageSpeed Insights, on a phone (`strategy=mobile`), for the home page and four more pages: the crawled working pages with the most Search Console impressions or, without any, the shallowest. Only pages of the workspace's own site are ever sent. A key (Settings, or `PAGESPEED_API_KEY`) is optional; without one PageSpeed allows a low request rate.
+
+- `GET /sites/{id}/speed` → `{ checked_at: string | null, pages: [{ url, strategy: "mobile", performance: int | null, lcp_ms, cls, inp_ms, tbt_ms: number | null, field_data: bool, error: string | null }] }`, home page first. `checked_at` is when the newest numbers were measured. Real-visitor (Chrome UX Report) numbers are used when PageSpeed has them and then `field_data` is `true`; `inp_ms` exists only from that data.
+- `POST /sites/{id}/speed/check` → 202 `{ queued: true }`. 429 after 5 manual checks for the site in a UTC day (kept in `speed_manual_checks`, which a deleted site does not take with it).
+
+A test is a `speed_run` job, pages one at a time, queued after every completed crawl and by "Check now"; it ends by re-running the checks on the latest crawl. A page that fails keeps its last good numbers and date and gets an `error`, one of a few fixed sentences ("PageSpeed is limiting requests right now. Try again later.", "PageSpeed rejected the API key. Check it in Settings.", "PageSpeed took too long to test this page.", "PageSpeed could not test this page.", or a changed-format message). Errors never contain the request address, a response body or the key, and neither do log lines. Each PageSpeed call is counted in `/usage` under `pagespeed` (cost 0, the API is free).
+
+New checks (technical, `not_run` until a page has a result without an error): `speed_slow_lcp` (LCP over 2500 ms), `speed_layout_shift` (CLS over 0.1), `speed_slow_interaction` (INP over 200 ms, or total blocking time over 300 ms when there is no INP).
 
 ## AI visibility
 
