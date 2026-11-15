@@ -256,9 +256,9 @@ async fn a_run_is_queued_once_with_its_id_in_the_job(pool: PgPool) {
     assert_eq!(run["trigger"], "manual");
     assert_eq!(
         run["engines"],
-        json!(["claude", "chatgpt", "perplexity", "gemini"])
+        json!(["claude", "chatgpt", "grok", "gemini", "perplexity"])
     );
-    assert_eq!(run["answers_total"], 8);
+    assert_eq!(run["answers_total"], 10);
     assert_eq!(run["answers_done"], 0);
     assert!(run["error"].is_null() && run["started_at"].is_null() && run["finished_at"].is_null());
     let queued: Vec<Value> = w
@@ -372,12 +372,12 @@ async fn a_run_asks_every_engine_every_question_and_judges_each_answer(pool: PgP
     assert_eq!(run["status"], "completed");
     assert_eq!(
         (run["answers_total"].as_i64(), run["answers_done"].as_i64()),
-        (Some(8), Some(8))
+        (Some(10), Some(10))
     );
     assert!(run["started_at"].is_string() && run["finished_at"].is_string());
 
     let answers = w.ai_answers(id).await;
-    assert_eq!(answers.len(), 8);
+    assert_eq!(answers.len(), 10);
     let pick = |prompt: &str, engine: &str| {
         answers
             .iter()
@@ -396,6 +396,11 @@ async fn a_run_asks_every_engine_every_question_and_judges_each_answer(pool: PgP
     assert_eq!(claude["competitor_mentions"], json!([]));
     assert_eq!(claude["model"], "claude-opus-5-5");
     assert!(claude["error"].is_null());
+    let grok = pick(Q1, "grok");
+    assert!(grok["error"].is_null(), "{grok}");
+    assert_eq!(grok["model"], "grok-4.7");
+    assert_eq!(grok["mentioned"], false);
+    assert_eq!(grok["competitor_mentions"], json!(["rival.com"]));
     let gemini = pick(Q1, "gemini");
     assert_eq!(
         (gemini["mentioned"].clone(), gemini["cited"].clone()),
@@ -468,8 +473,8 @@ async fn domains_rank_the_sites_cited_across_the_latest_run(pool: PgPool) {
             .unwrap()
             .clone()
     };
-    assert_eq!(by("rival.com")["citations"], 4);
-    assert_eq!(by("rival.com")["answers"], 4);
+    assert_eq!(by("rival.com")["citations"], 5);
+    assert_eq!(by("rival.com")["answers"], 5);
     assert_eq!(by("rival.com")["is_competitor"], true);
     assert_eq!(by("rival.com")["is_you"], false);
     assert_eq!(by("example.com")["is_you"], true);
@@ -512,7 +517,7 @@ async fn one_engine_failing_never_fails_the_run_and_is_left_out_of_the_numbers(p
     let id = w.run_to_end().await;
     let run = w.ai_run(id).await;
     assert_eq!(run["status"], "completed");
-    assert_eq!(run["answers_done"], 4);
+    assert_eq!(run["answers_done"], 5);
     let answers = w.ai_answers(id).await;
     let chatgpt = answers.iter().find(|a| a["engine"] == "chatgpt").unwrap();
     assert_eq!(chatgpt["error"], "The engine answered with HTTP 500.");
@@ -529,11 +534,15 @@ async fn one_engine_failing_never_fails_the_run_and_is_left_out_of_the_numbers(p
         .collect();
     assert_eq!(
         names,
-        ["claude", "perplexity", "gemini"],
+        ["claude", "gemini", "perplexity"],
         "fixed order, failed engine absent"
     );
     assert_eq!(
         engines[1],
+        json!({"engine": "gemini", "percent": 100.0, "mentions": 1, "answers": 1})
+    );
+    assert_eq!(
+        engines[2],
         json!({"engine": "perplexity", "percent": 0.0, "mentions": 0, "answers": 1})
     );
     assert_eq!(engines[0]["percent"], 100.0);
@@ -547,7 +556,7 @@ async fn a_run_where_every_engine_fails_is_failed_and_says_so(pool: PgPool) {
     let id = w.run_to_end().await;
     let run = w.ai_run(id).await;
     assert_eq!(run["status"], "failed");
-    assert_eq!(run["answers_done"], 4);
+    assert_eq!(run["answers_done"], 5);
     assert!(run["error"]
         .as_str()
         .unwrap()
@@ -642,7 +651,7 @@ async fn a_retried_job_does_not_ask_again_what_it_already_has(pool: PgPool) {
     let run = w.ai_run(id).await;
     assert_eq!(
         (run["status"].clone(), run["answers_done"].clone()),
-        (json!("completed"), json!(8))
+        (json!("completed"), json!(10))
     );
     // Running the finished job again does nothing.
     w.run_ai_job(Some(id)).await.unwrap();
@@ -877,7 +886,7 @@ async fn a_deleted_question_keeps_its_answers_but_its_item_resolves(pool: PgPool
         )
         .await;
     assert_eq!(status, 200);
-    assert_eq!(w.ai_answers(id).await.len(), 4, "history stays");
+    assert_eq!(w.ai_answers(id).await.len(), 5, "history stays");
     assert_eq!(check_entry(&w).await["open"], 0);
 }
 
@@ -910,17 +919,17 @@ async fn the_ai_block_explains_itself_until_there_is_a_run_and_then_has_every_nu
     .await;
     w.run_to_end().await;
     let metrics = w.ai_metrics().await;
-    assert_eq!(metrics["answers"], 8);
+    assert_eq!(metrics["answers"], 10);
     assert_eq!(metrics["mentions"], 1);
     assert_eq!(metrics["citations"], 1);
-    assert_eq!(metrics["percent"], 12.5);
+    assert_eq!(metrics["percent"], 10.0);
     assert!(metrics["last_run_at"].as_str().unwrap().contains('T'));
     assert!(metrics["reason"].is_null());
     assert_eq!(
         metrics["engines"][0],
         json!({"engine": "claude", "percent": 50.0, "mentions": 1, "answers": 2})
     );
-    assert_eq!(metrics["engines"].as_array().unwrap().len(), 4);
+    assert_eq!(metrics["engines"].as_array().unwrap().len(), 5);
     println!("AI_METRICS_JSON {metrics}");
 }
 

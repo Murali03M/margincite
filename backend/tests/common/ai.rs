@@ -1,5 +1,5 @@
 //! AI visibility helpers on top of `GoogleWorld`: the same mock server plays
-//! all four engines under `/claude`, `/openai`, `/perplexity` and `/gemini`.
+//! all five engines under `/claude`, `/openai`, `/grok`, `/perplexity` and `/gemini`.
 //! The response bodies are written from the services' documented shapes.
 
 use std::sync::Arc;
@@ -21,7 +21,10 @@ pub const CLAUDE_KEY: &str = "sk-ant-secret-KEY-111";
 pub const OPENAI_KEY: &str = "sk-openai-secret-KEY-222";
 pub const PERPLEXITY_KEY: &str = "pplx-secret-KEY-333";
 pub const GEMINI_KEY: &str = "gem-secret-KEY-444";
-pub const KEYS: [&str; 4] = [CLAUDE_KEY, OPENAI_KEY, PERPLEXITY_KEY, GEMINI_KEY];
+pub const GROK_KEY: &str = "xai-secret-KEY-555";
+/// In the order of `Engines`: claude, chatgpt, grok, gemini, perplexity are
+/// not the order here; tests index by name.
+pub const KEYS: [&str; 5] = [CLAUDE_KEY, OPENAI_KEY, PERPLEXITY_KEY, GEMINI_KEY, GROK_KEY];
 
 pub const Q1: &str = "What is the best widget shop for a small business?";
 pub const Q2: &str = "Where can I buy handmade widgets online?";
@@ -84,6 +87,32 @@ pub fn openai_body(text: &str, cites: &[(&str, &str)]) -> Value {
               "content": [{ "type": "output_text", "text": text, "annotations": annotations }] }
         ],
         "usage": { "input_tokens": 900, "output_tokens": 210, "total_tokens": 1110 }
+    })
+}
+
+/// A Grok answer in the Responses shape xAI documents: a `message` item whose
+/// `output_text` part has `url_citation` annotations (titled with the visible
+/// citation number), plus the top-level `citations` list of the sources.
+pub fn grok_body(text: &str, cites: &[(&str, &str)]) -> Value {
+    let annotations: Vec<Value> = cites
+        .iter()
+        .enumerate()
+        .map(|(n, (url, _))| {
+            json!({ "type": "url_citation", "url": url, "title": (n + 1).to_string(),
+                    "start_index": 0, "end_index": 10 })
+        })
+        .collect();
+    let urls: Vec<&str> = cites.iter().map(|(url, _)| *url).collect();
+    json!({
+        "id": "resp_grok_01", "object": "response", "model": "grok-4.7",
+        "output": [
+            { "type": "web_search_call", "id": "ws_g1", "status": "completed" },
+            { "type": "message", "id": "msg_g1", "role": "assistant", "status": "completed",
+              "content": [{ "type": "output_text", "text": text, "logprobs": [],
+                            "annotations": annotations }] }
+        ],
+        "citations": urls,
+        "usage": { "input_tokens": 700, "output_tokens": 150 }
     })
 }
 
@@ -173,6 +202,8 @@ impl GoogleWorld {
             only_for,
         )
         .await;
+        self.mount("/grok/v1/responses", 200, grok_body(text, cites), only_for)
+            .await;
         self.mount(
             "/perplexity/chat/completions",
             200,

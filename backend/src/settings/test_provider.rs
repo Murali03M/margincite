@@ -44,6 +44,7 @@ pub async fn provider(
         EngineId::ChatGpt => client
             .get(join(&bases.openai, "/v1/models"))
             .bearer_auth(key),
+        EngineId::Grok => client.get(join(&bases.grok, "/v1/models")).bearer_auth(key),
         EngineId::Gemini => client
             .get(join(&bases.gemini, "/v1beta/models"))
             .header("x-goog-api-key", key),

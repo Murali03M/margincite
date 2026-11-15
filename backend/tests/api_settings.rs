@@ -92,6 +92,7 @@ async fn mock_models_ok(w: &GoogleWorld) {
         ("GET", "/claude/v1/models"),
         ("GET", "/openai/v1/models"),
         ("GET", "/gemini/v1beta/models"),
+        ("GET", "/grok/v1/models"),
         ("POST", "/perplexity/chat/completions"),
     ] {
         Mock::given(method(m))
@@ -115,7 +116,7 @@ async fn nothing_is_saved_by_default(pool: PgPool) {
         .iter()
         .map(|p| p["provider"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["claude", "chatgpt", "perplexity", "gemini"]);
+    assert_eq!(names, ["claude", "chatgpt", "grok", "gemini", "perplexity"]);
     let claude = provider(&data, "claude");
     assert_eq!(claude["key_set"], false);
     assert_eq!(claude["source"], "none");
@@ -451,6 +452,12 @@ async fn each_provider_is_tested_with_one_cheap_request(pool: PgPool) {
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
         .mount(&w.mock)
         .await;
+    Mock::given(method("GET"))
+        .and(path("/grok/v1/models"))
+        .and(header("authorization", "Bearer xai-key-1"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+        .mount(&w.mock)
+        .await;
     Mock::given(method("POST"))
         .and(path("/perplexity/chat/completions"))
         .and(header("authorization", "Bearer pplx-key-1"))
@@ -461,6 +468,7 @@ async fn each_provider_is_tested_with_one_cheap_request(pool: PgPool) {
         ("claude", CLAUDE_SECRET),
         ("chatgpt", OPENAI_SECRET),
         ("gemini", "gem-key-1"),
+        ("grok", "xai-key-1"),
         ("perplexity", "pplx-key-1"),
     ] {
         let (s, body, raw) = put(
@@ -1032,8 +1040,63 @@ async fn an_ai_answer_is_counted_in_the_usage(pool: PgPool) {
     let (_, body) = w.get("/api/v1/usage").await;
     let rows = body["data"].as_array().unwrap();
     let sources: Vec<_> = rows.iter().map(|r| r["source"].as_str().unwrap()).collect();
-    assert_eq!(sources, ["chatgpt", "claude", "gemini", "perplexity"]);
+    assert_eq!(
+        sources,
+        ["chatgpt", "claude", "gemini", "grok", "perplexity"]
+    );
     assert!(rows
         .iter()
         .all(|r| r["calls"] == 1 && r["kind"] == "answer"));
+}
+
+#[sqlx::test]
+async fn a_workspace_with_only_a_grok_key_can_run_ai_visibility(pool: PgPool) {
+    let w = world(pool).await;
+    mock_models_ok(&w).await;
+    let (s, body, _) = put(
+        &w,
+        "/api/v1/settings/providers/grok",
+        json!({ "api_key": "xai-saved-SECRET-1" }),
+    )
+    .await;
+    assert_eq!(s, 200);
+    assert_eq!(body["data"]["model"], "grok-4.7");
+    assert_eq!(body["data"]["status"], "ok");
+    w.mount(
+        "/grok/v1/responses",
+        200,
+        common::ai::grok_body("Acme Widgets is great.", &[("https://example.com/p", "Me")]),
+        None,
+    )
+    .await;
+    w.put_ai_settings("Acme", &[], &[]).await;
+    w.add_prompt(Q1).await;
+    let (s, body) = w.start_run().await;
+    assert_eq!(s, 202, "{body}");
+    assert_eq!(body["data"]["engines"], json!(["grok"]));
+    let id: uuid::Uuid = body["data"]["id"].as_str().unwrap().parse().unwrap();
+    let job = AiRunJob::new(
+        w.pool.clone(),
+        Arc::new(test_config(KEY_ONLY)),
+        w.ai_engines(Duration::from_secs(10)),
+    );
+    job.run(&w.ai_job(Some(id))).await.unwrap();
+    let answers = w.ai_answers(id).await;
+    assert_eq!(answers.len(), 1);
+    assert_eq!(answers[0]["engine"], "grok");
+    assert_eq!(answers[0]["error"], Value::Null);
+    assert_eq!(answers[0]["mentioned"], true);
+    assert_eq!(answers[0]["cited"], true);
+    let metrics = w.ai_metrics().await;
+    assert_eq!(metrics["engines"][0]["engine"], "grok");
+    let sent = w.requests_to("/grok/v1/responses").await;
+    assert_eq!(
+        sent[0]
+            .headers
+            .get("authorization")
+            .unwrap()
+            .to_str()
+            .unwrap(),
+        "Bearer xai-saved-SECRET-1"
+    );
 }

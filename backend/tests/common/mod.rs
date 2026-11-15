@@ -26,13 +26,14 @@ pub const GOOGLE_SETTINGS: &[(&str, &str)] = &[
     ("GOOGLE_CLIENT_SECRET", "test-client-secret"),
 ];
 
-/// Keys for all four AI engines. They are fake and easy to search for.
+/// Keys for all five AI engines. They are fake and easy to search for.
 #[allow(dead_code)]
 pub const ENGINE_SETTINGS: &[(&str, &str)] = &[
     ("ANTHROPIC_API_KEY", "sk-ant-secret-KEY-111"),
     ("OPENAI_API_KEY", "sk-openai-secret-KEY-222"),
     ("PERPLEXITY_API_KEY", "pplx-secret-KEY-333"),
     ("GEMINI_API_KEY", "gem-secret-KEY-444"),
+    ("XAI_API_KEY", "xai-secret-KEY-555"),
 ];
 
 /// Engine addresses that nothing listens on, so a test that forgets to mock
@@ -43,6 +44,7 @@ pub fn dead_engine_bases() -> EngineBases {
         claude: dead.clone(),
         openai: dead.clone(),
         perplexity: dead.clone(),
+        grok: dead.clone(),
         gemini: dead,
     }
 }
@@ -54,6 +56,7 @@ pub fn engine_bases(mock_root: &str) -> EngineBases {
         claude: format!("{mock_root}/claude"),
         openai: format!("{mock_root}/openai"),
         perplexity: format!("{mock_root}/perplexity"),
+        grok: format!("{mock_root}/grok"),
         gemini: format!("{mock_root}/gemini"),
     }
 }

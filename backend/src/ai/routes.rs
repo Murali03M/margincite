@@ -26,7 +26,7 @@ const MAX_BRAND_CHARS: usize = 100;
 const MAX_LIST: usize = 10;
 
 const NO_ENGINE: &str =
-    "No AI engine is set up. Add an API key for Claude, ChatGPT, Perplexity or Gemini in Settings.";
+    "No AI engine is set up. Add an API key for Claude, ChatGPT, Grok, Gemini or Perplexity in Settings.";
 const NO_PROMPTS: &str = "Add at least one question before running a check.";
 const NO_CLAUDE: &str =
     "Question suggestions use Claude. Add a Claude API key in Settings to get them.";

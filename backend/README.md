@@ -40,6 +40,7 @@ cp .env.example .env
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client for Search Console. Set both or neither; one alone stops start-up. |
 | `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` | no | Claude as an AI engine. Model defaults to `claude-opus-5-5`. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | no | ChatGPT as an AI engine. Model defaults to `gpt-5.6`. |
+| `XAI_API_KEY`, `GROK_MODEL` | no | Grok as an AI engine. Model defaults to `grok-4.7`. |
 | `PERPLEXITY_API_KEY`, `PERPLEXITY_MODEL` | no | Perplexity as an AI engine. Model defaults to `sonar`. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | no | Gemini as an AI engine. Model defaults to `gemini-3.5-flash`. |
 | `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | no | DataForSEO account. Set both or neither. |

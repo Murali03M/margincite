@@ -33,7 +33,7 @@ async fn nothing_is_configured_by_default(pool: PgPool) {
         .iter()
         .map(|e| e["engine"].as_str().unwrap())
         .collect();
-    assert_eq!(names, ["claude", "chatgpt", "perplexity", "gemini"]);
+    assert_eq!(names, ["claude", "chatgpt", "grok", "gemini", "perplexity"]);
     assert!(engines.iter().all(|e| e["configured"] == false));
     assert_eq!(engines[0]["model"], "claude-opus-5-5");
 }
@@ -65,7 +65,7 @@ async fn reports_configured_engines_and_never_a_key(pool: PgPool) {
         .iter()
         .map(|e| e["configured"].as_bool().unwrap())
         .collect();
-    assert_eq!(configured, [true, false, false, true]);
+    assert_eq!(configured, [true, false, false, true, false]);
     assert_eq!(engines[3]["model"], "gemini-test");
     let text = body.to_string();
     for secret in [

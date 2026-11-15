@@ -356,7 +356,7 @@ async fn a_fully_connected_site_returns_every_number(pool: PgPool) {
     let data = metrics(&w).await;
     assert!(data["site_health"]["score"].is_i64());
     assert_eq!(data["ai_visibility"]["percent"], 100.0);
-    assert_eq!(data["ai_visibility"]["answers"], 4);
+    assert_eq!(data["ai_visibility"]["answers"], 5);
     assert_eq!(data["visibility"]["percent"], 100.0);
     assert_eq!(data["organic"]["clicks"], 10);
     assert_eq!(data["backlinks"]["total"], 7);

@@ -6,10 +6,11 @@ mod common;
 use std::time::Duration;
 
 use common::ai::{
-    claude_body, gemini_body, openai_body, perplexity_body, CLAUDE_KEY, GEMINI_KEY, OPENAI_KEY,
-    PERPLEXITY_KEY,
+    claude_body, gemini_body, grok_body, openai_body, perplexity_body, CLAUDE_KEY, GEMINI_KEY,
+    GROK_KEY, OPENAI_KEY, PERPLEXITY_KEY,
 };
 use margincite::ai::engines::gemini::GeminiEngine;
+use margincite::ai::engines::grok::GrokEngine;
 use margincite::ai::engines::openai::OpenAiEngine;
 use margincite::ai::engines::perplexity::PerplexityEngine;
 use margincite::ai::engines::{ClaudeEngine, Engine, EngineError};
@@ -249,6 +250,146 @@ async fn chatgpt_without_a_message_is_unreadable() {
         .await;
     let engine = OpenAiEngine::new(OPENAI_KEY, "gpt-5.6", &server.uri(), T);
     assert_eq!(engine.ask("q").await.unwrap_err(), EngineError::Unreadable);
+}
+
+// -------------------------------------------------------------------- Grok
+
+async fn grok_with(body: Value) -> Result<margincite::ai::engines::EngineAnswer, EngineError> {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/v1/responses"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(&server)
+        .await;
+    GrokEngine::new(GROK_KEY, "grok-4.7", &server.uri(), T)
+        .ask("q")
+        .await
+}
+
+#[tokio::test]
+async fn grok_sends_the_documented_request_and_merges_both_citation_shapes() {
+    let server = MockServer::start().await;
+    // The top-level list also names a source that was seen but not cited.
+    let mut body = grok_body(
+        "Try Acme.",
+        &[
+            ("https://acme.com/", "Acme"),
+            ("https://rival.com/x", "Rival"),
+        ],
+    );
+    body["citations"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!("https://seen-but-not-cited.example.net/page"));
+    Mock::given(method("POST"))
+        .and(path("/v1/responses"))
+        .and(header(
+            "authorization",
+            format!("Bearer {GROK_KEY}").as_str(),
+        ))
+        .respond_with(ResponseTemplate::new(200).set_body_json(body))
+        .mount(&server)
+        .await;
+    let engine = GrokEngine::new(GROK_KEY, "grok-4.7", &server.uri(), T);
+    let answer = engine.ask("best widgets?").await.unwrap();
+    assert_eq!(answer.text, "Try Acme.");
+    let urls: Vec<_> = answer.citations.iter().map(|c| c.url.as_str()).collect();
+    assert_eq!(
+        urls,
+        [
+            "https://acme.com/",
+            "https://rival.com/x",
+            "https://seen-but-not-cited.example.net/page"
+        ],
+        "inline citations first, then the rest of the top-level list, no duplicates"
+    );
+    assert_eq!(answer.citations[1].domain, "rival.com");
+    assert_eq!(
+        answer.citations[0].title, None,
+        "a bare citation number is not a title"
+    );
+    assert_eq!(
+        (answer.input_tokens, answer.output_tokens, answer.searches),
+        (700, 150, 1)
+    );
+    assert_eq!(
+        bodies(&server).await[0],
+        json!({
+            "model": "grok-4.7",
+            "input": [{"role": "user", "content": "best widgets?"}],
+            "tools": [{"type": "web_search"}]
+        })
+    );
+}
+
+#[tokio::test]
+async fn grok_reads_a_real_title_and_citations_given_as_objects() {
+    let mut body = grok_body("Text.", &[]);
+    body["output"][1]["content"][0]["annotations"] = json!([
+        {"type": "url_citation", "url": "https://a.com/", "title": "A real page title"},
+        {"type": "other", "url": "https://ignored.com/"}
+    ]);
+    body["citations"] = json!([
+        {"url": "https://b.com/", "title": "B"},
+        "https://a.com/",
+        {"no_url": true},
+        42
+    ]);
+    let answer = grok_with(body).await.unwrap();
+    let got: Vec<_> = answer
+        .citations
+        .iter()
+        .map(|c| (c.url.as_str(), c.title.as_deref()))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("https://a.com/", Some("A real page title")),
+            ("https://b.com/", Some("B"))
+        ]
+    );
+}
+
+#[tokio::test]
+async fn grok_with_only_top_level_citations_still_has_them() {
+    let mut body = grok_body("Text.", &[]);
+    body["citations"] = json!(["https://x.com/i/status/1", "https://x.ai/news"]);
+    let answer = grok_with(body).await.unwrap();
+    assert_eq!(answer.citations.len(), 2);
+    assert_eq!(answer.citations[1].domain, "x.ai");
+}
+
+#[tokio::test]
+async fn grok_without_a_message_or_with_a_wrong_shape_is_unreadable() {
+    for body in [
+        json!({"output": [{"type": "web_search_call"}]}),
+        json!({"output": "nope"}),
+        json!({"choices": []}),
+        json!({"output": [{"type": "message", "content": [{"type": "output_text", "text": "  "}]}]}),
+    ] {
+        assert_eq!(grok_with(body).await.unwrap_err(), EngineError::Unreadable);
+    }
+}
+
+#[tokio::test]
+async fn grok_http_failures_become_plain_errors_that_never_repeat_the_body() {
+    for (status, message) in [
+        (401, "The engine rejected the API key (HTTP 401)."),
+        (429, "The engine is rate limiting requests (HTTP 429)."),
+        (503, "The engine answered with HTTP 503."),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(status).set_body_string(GROK_KEY))
+            .mount(&server)
+            .await;
+        let err = GrokEngine::new(GROK_KEY, "grok-4.7", &server.uri(), T)
+            .ask("q")
+            .await
+            .unwrap_err();
+        assert_eq!(err.to_string(), message);
+        assert!(!err.to_string().contains(GROK_KEY));
+    }
 }
 
 // -------------------------------------------------------------- Perplexity

@@ -204,7 +204,8 @@ pub async fn for_run(
         " FROM ai_answers
          WHERE workspace_id = $1 AND run_id = $2
          ORDER BY prompt_text, CASE engine WHEN 'claude' THEN 1 WHEN 'chatgpt' THEN 2
-                  WHEN 'perplexity' THEN 3 ELSE 4 END, id"
+                  WHEN 'grok' THEN 3 WHEN 'gemini' THEN 4 WHEN 'perplexity' THEN 5
+                  ELSE 6 END, id"
     ))
     .bind(workspace_id)
     .bind(run_id)
@@ -299,7 +300,8 @@ pub async fn tally(
          WHERE workspace_id = $1 AND run_id = $2 AND error IS NULL
          GROUP BY engine
          ORDER BY MIN(CASE engine WHEN 'claude' THEN 1 WHEN 'chatgpt' THEN 2
-                      WHEN 'perplexity' THEN 3 ELSE 4 END)",
+                      WHEN 'grok' THEN 3 WHEN 'gemini' THEN 4 WHEN 'perplexity' THEN 5
+                      ELSE 6 END)",
     )
     .bind(workspace_id)
     .bind(run_id)

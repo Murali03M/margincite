@@ -118,7 +118,7 @@ pub struct ProviderSpec {
 }
 
 /// Every AI provider, in the fixed order the API lists them.
-pub const PROVIDERS: [ProviderSpec; 4] = [
+pub const PROVIDERS: [ProviderSpec; 5] = [
     ProviderSpec {
         name: "claude",
         env_key: "ANTHROPIC_API_KEY",
@@ -132,16 +132,22 @@ pub const PROVIDERS: [ProviderSpec; 4] = [
         default_model: "gpt-5.6",
     },
     ProviderSpec {
-        name: "perplexity",
-        env_key: "PERPLEXITY_API_KEY",
-        env_model: "PERPLEXITY_MODEL",
-        default_model: "sonar",
+        name: "grok",
+        env_key: "XAI_API_KEY",
+        env_model: "GROK_MODEL",
+        default_model: "grok-4.7",
     },
     ProviderSpec {
         name: "gemini",
         env_key: "GEMINI_API_KEY",
         env_model: "GEMINI_MODEL",
         default_model: "gemini-3.5-flash",
+    },
+    ProviderSpec {
+        name: "perplexity",
+        env_key: "PERPLEXITY_API_KEY",
+        env_model: "PERPLEXITY_MODEL",
+        default_model: "sonar",
     },
 ];
 
@@ -156,18 +162,20 @@ pub fn provider_spec(name: &str) -> Option<&'static ProviderSpec> {
 pub struct EngineSettings {
     pub claude: EngineSetting,
     pub chatgpt: EngineSetting,
-    pub perplexity: EngineSetting,
+    pub grok: EngineSetting,
     pub gemini: EngineSetting,
+    pub perplexity: EngineSetting,
 }
 
 impl EngineSettings {
     /// Every engine by its API name, in the order of `PROVIDERS`.
-    pub fn all(&self) -> [(&'static str, &EngineSetting); 4] {
+    pub fn all(&self) -> [(&'static str, &EngineSetting); 5] {
         [
             ("claude", &self.claude),
             ("chatgpt", &self.chatgpt),
-            ("perplexity", &self.perplexity),
+            ("grok", &self.grok),
             ("gemini", &self.gemini),
+            ("perplexity", &self.perplexity),
         ]
     }
 
@@ -183,8 +191,9 @@ impl EngineSettings {
         match name {
             "claude" => self.claude = setting,
             "chatgpt" => self.chatgpt = setting,
-            "perplexity" => self.perplexity = setting,
+            "grok" => self.grok = setting,
             "gemini" => self.gemini = setting,
+            "perplexity" => self.perplexity = setting,
             _ => {}
         }
         self
@@ -202,8 +211,9 @@ impl EngineSettings {
         EngineSettings {
             claude: engine("claude"),
             chatgpt: engine("chatgpt"),
-            perplexity: engine("perplexity"),
+            grok: engine("grok"),
             gemini: engine("gemini"),
+            perplexity: engine("perplexity"),
         }
     }
 }
@@ -544,8 +554,9 @@ mod tests {
             [
                 ("claude", "claude-opus-5-5".to_string(), false),
                 ("chatgpt", "gpt-5.6".to_string(), false),
-                ("perplexity", "sonar".to_string(), false),
+                ("grok", "grok-4.7".to_string(), false),
                 ("gemini", "gemini-3.5-flash".to_string(), false),
+                ("perplexity", "sonar".to_string(), false),
             ]
         );
     }
@@ -568,6 +579,8 @@ mod tests {
             ("PERPLEXITY_MODEL", "sonar-x"),
             ("GEMINI_API_KEY", "g"),
             ("GEMINI_MODEL", "gem-x"),
+            ("XAI_API_KEY", "x"),
+            ("GROK_MODEL", "grok-x"),
         ]))
         .unwrap();
         assert!(config.secret_key.is_some());
@@ -589,11 +602,12 @@ mod tests {
             engines[1],
             ("chatgpt", "o".to_string(), "gpt-x".to_string())
         );
+        assert_eq!(engines[2], ("grok", "x".to_string(), "grok-x".to_string()));
+        assert_eq!(engines[3], ("gemini", "g".to_string(), "gem-x".to_string()));
         assert_eq!(
-            engines[2],
+            engines[4],
             ("perplexity", "p".to_string(), "sonar-x".to_string())
         );
-        assert_eq!(engines[3], ("gemini", "g".to_string(), "gem-x".to_string()));
     }
 
     #[test]

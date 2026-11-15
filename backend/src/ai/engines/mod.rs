@@ -7,6 +7,7 @@
 
 pub mod claude;
 pub mod gemini;
+pub mod grok;
 pub mod openai;
 pub mod perplexity;
 
@@ -29,8 +30,9 @@ pub const ENGINE_TIMEOUT: Duration = Duration::from_secs(180);
 pub enum EngineId {
     Claude,
     ChatGpt,
-    Perplexity,
+    Grok,
     Gemini,
+    Perplexity,
 }
 
 impl EngineId {
@@ -38,8 +40,9 @@ impl EngineId {
         match self {
             EngineId::Claude => "claude",
             EngineId::ChatGpt => "chatgpt",
-            EngineId::Perplexity => "perplexity",
+            EngineId::Grok => "grok",
             EngineId::Gemini => "gemini",
+            EngineId::Perplexity => "perplexity",
         }
     }
 
@@ -47,8 +50,9 @@ impl EngineId {
         [
             EngineId::Claude,
             EngineId::ChatGpt,
-            EngineId::Perplexity,
+            EngineId::Grok,
             EngineId::Gemini,
+            EngineId::Perplexity,
         ]
         .into_iter()
         .find(|id| id.as_str() == name)
@@ -121,8 +125,9 @@ pub trait Engine: Send + Sync {
 pub struct EngineBases {
     pub claude: String,
     pub openai: String,
-    pub perplexity: String,
+    pub grok: String,
     pub gemini: String,
+    pub perplexity: String,
 }
 
 impl EngineBases {
@@ -130,8 +135,9 @@ impl EngineBases {
         Self {
             claude: "https://api.anthropic.com".into(),
             openai: "https://api.openai.com".into(),
-            perplexity: "https://api.perplexity.ai".into(),
+            grok: "https://api.x.ai".into(),
             gemini: "https://generativelanguage.googleapis.com".into(),
+            perplexity: "https://api.perplexity.ai".into(),
         }
     }
 }
@@ -166,7 +172,7 @@ impl EngineFactory {
     }
 }
 
-/// The engines that have a key, in the order of `config::PROVIDERS`.
+/// The engines that have a key, in the order of `config::PROVIDERS`: claude, chatgpt, grok, gemini, perplexity.
 pub struct Engines {
     claude: Option<Arc<ClaudeEngine>>,
     list: Vec<Arc<dyn Engine>>,
@@ -194,11 +200,11 @@ impl Engines {
                 timeout,
             )));
         }
-        if let Some(key) = &settings.perplexity.api_key {
-            list.push(Arc::new(perplexity::PerplexityEngine::new(
+        if let Some(key) = &settings.grok.api_key {
+            list.push(Arc::new(grok::GrokEngine::new(
                 key,
-                &settings.perplexity.model,
-                &bases.perplexity,
+                &settings.grok.model,
+                &bases.grok,
                 timeout,
             )));
         }
@@ -207,6 +213,14 @@ impl Engines {
                 key,
                 &settings.gemini.model,
                 &bases.gemini,
+                timeout,
+            )));
+        }
+        if let Some(key) = &settings.perplexity.api_key {
+            list.push(Arc::new(perplexity::PerplexityEngine::new(
+                key,
+                &settings.perplexity.model,
+                &bases.perplexity,
                 timeout,
             )));
         }
