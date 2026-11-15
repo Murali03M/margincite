@@ -7,8 +7,10 @@ import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { Logo } from "../ui/Logo";
 import { setToken } from "./session";
+import { cleanToken } from "./tokenInput";
 
-const NOT_RECOGNISED = "That token was not recognised.";
+const NOT_RECOGNISED =
+	"That token was not recognised. Use the part before the = sign on the DEV_API_TOKENS line. In the example settings it is dev-token.";
 
 /** The development sign-in: one field, checked against GET /api/v1/me. */
 export function SignIn() {
@@ -19,7 +21,7 @@ export function SignIn() {
 
 	async function submit(event: FormEvent) {
 		event.preventDefault();
-		const token = value.trim();
+		const token = cleanToken(value);
 		if (!token) {
 			setError("Paste your access token first.");
 			return;
@@ -46,8 +48,10 @@ export function SignIn() {
 				<div className="text-center">
 					<h1 className="text-lg font-medium text-ink">Sign in</h1>
 					<p className="mt-2 text-xs text-ink-muted leading-relaxed">
-						This is the development sign-in. Paste the access token from <code className="rounded-md bg-hover px-1 py-0.5 mono text-ink-soft">backend/.env</code>. It is kept in
-						this browser tab only, and it is gone when you close the tab.
+						This is the development sign-in. Open <code className="rounded-md bg-hover px-1 py-0.5 mono text-ink-soft">backend/.env</code>, find the line that starts with{" "}
+						<code className="rounded-md bg-hover px-1 py-0.5 mono text-ink-soft">DEV_API_TOKENS=</code>, and paste the part before the next = sign. In the example
+						settings that is <code className="rounded-md bg-hover px-1 py-0.5 mono text-ink-soft">dev-token</code>. It is kept in this browser tab only, and it is gone
+						when you close the tab.
 					</p>
 				</div>
 				<form onSubmit={submit} className="grid gap-4" noValidate>

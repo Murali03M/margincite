@@ -17,6 +17,21 @@ test("signing_in_with_a_good_token_enters_the_app", async () => {
 	expect(getToken()).toBe(GOOD_TOKEN);
 });
 
+test("pasting the whole settings line still signs in with just the token", async () => {
+	server.use(emptySites);
+	renderApp("/", { token: null });
+	await userEvent.type(screen.getByLabelText(/access token/i), `DEV_API_TOKENS=${GOOD_TOKEN}=owner@example.com`);
+	await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
+	expect(await screen.findByText("owner@example.com")).toBeInTheDocument();
+	expect(getToken()).toBe(GOOD_TOKEN);
+});
+
+test("the sign-in page says which part of the settings line to paste", () => {
+	renderApp("/", { token: null });
+	expect(screen.getByText(/DEV_API_TOKENS=/)).toBeInTheDocument();
+	expect(screen.getByText("dev-token")).toBeInTheDocument();
+});
+
 test("the sign-in page says it is the development sign-in and where the token lives", () => {
 	renderApp("/", { token: null });
 	expect(screen.getByText(/development sign-in/i)).toBeInTheDocument();
@@ -27,7 +42,8 @@ test("a_bad_token_shows_the_not_recognised_message", async () => {
 	renderApp("/", { token: null });
 	await userEvent.type(screen.getByLabelText(/access token/i), "wrong");
 	await userEvent.click(screen.getByRole("button", { name: /sign in/i }));
-	expect(await screen.findByText("That token was not recognised.")).toBeInTheDocument();
+	expect(await screen.findByText(/That token was not recognised\./)).toBeInTheDocument();
+	expect(screen.getByText(/part before the = sign/)).toBeInTheDocument();
 	expect(getToken()).toBeNull();
 });
 
