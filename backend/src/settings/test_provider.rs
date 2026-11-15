@@ -72,8 +72,7 @@ pub async fn dataforseo(base: &str, login: &str, password: &str) -> Result<Optio
             DataForSeoError::OutOfCredit => "The account is out of credit.".to_string(),
             DataForSeoError::TimedOut => "The provider did not answer in time.".to_string(),
             DataForSeoError::Unrecognised => "The provider's answer could not be read.".to_string(),
-            DataForSeoError::RateLimited | DataForSeoError::Failed => {
-                "DataForSEO did not accept the request.".to_string()
-            }
+            // The client's own sentences already say these plainly.
+            DataForSeoError::RateLimited | DataForSeoError::Failed => err.to_string(),
         })
 }
