@@ -53,7 +53,7 @@ An engine without a key is off. `GET /api/v1/integrations` shows which ones are 
 Example `.env`:
 
 ```bash
-DATABASE_URL=postgres://murali@127.0.0.1:5432/margincite_dev
+DATABASE_URL=postgres://localhost/margincite_dev
 BIND_ADDR=127.0.0.1:8787
 DEV_API_TOKENS=dev-token=you@example.com
 CRAWLER_CONTACT=https://example.com/margincite-bot
@@ -94,7 +94,7 @@ The crawler contact (Settings, or `CRAWLER_CONTACT`) is sent on every request th
 Tests never contact a real website. Crawls in tests target a local fake site.
 
 ```bash
-export DATABASE_URL=postgres://murali@127.0.0.1:5432/margincite_dev
+export DATABASE_URL=postgres://localhost/margincite_dev
 CARGO_BUILD_JOBS=4 cargo test -- --test-threads=4
 ```
 
