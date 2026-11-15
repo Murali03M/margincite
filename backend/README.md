@@ -95,7 +95,7 @@ Besides the technical and content checks, seven answer-readiness checks (questio
 
 ## Page speed
 
-Page speed comes from Google PageSpeed Insights and needs no setup; an API key in Settings (or `PAGESPEED_API_KEY`) only raises the request limit. It tests the home page and four other pages after each crawl, or on demand. In tests PageSpeed is a local mock like every other outside service.
+Page speed comes from Google PageSpeed Insights. Add a free API key in Settings (or `PAGESPEED_API_KEY`): requests without a key share one allowance between everyone, it is usually used up, and the page then says to add a key. It tests the home page and four other pages after each crawl, or on demand. In tests PageSpeed is a local mock like every other outside service.
 
 ## Search data (DataForSEO)
 

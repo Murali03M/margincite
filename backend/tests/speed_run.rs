@@ -135,7 +135,8 @@ async fn a_429_or_500_stores_an_error_for_that_page_and_the_run_goes_on(pool: Pg
     let stored = rows(&w).await;
     assert_eq!(stored.len(), 4);
     let error_of = |url: &str| stored.iter().find(|r| r.0 == url).unwrap().2.clone();
-    assert!(error_of(HOME).unwrap().contains("limiting"));
+    // No key is set here, so the limit is the shared no-key allowance.
+    assert!(error_of(HOME).unwrap().contains("without an API key"));
     assert_eq!(
         error_of(&page(1)).unwrap(),
         "PageSpeed could not test this page."

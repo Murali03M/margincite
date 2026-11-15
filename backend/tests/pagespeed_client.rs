@@ -132,6 +132,17 @@ async fn refusals_limits_and_failures_become_fixed_plain_errors() {
 }
 
 #[tokio::test]
+async fn a_limit_without_a_key_says_to_add_a_key() {
+    let (_server, client) = serve(429, json!({ "error": "quota" })).await;
+    let err = client.measure(PAGE, None).await.unwrap_err();
+    assert_eq!(err, PageSpeedError::NoKeyLimit);
+    assert_eq!(
+        err.to_string(),
+        "Google is not accepting page speed tests without an API key right now. Add a free PageSpeed key in Settings."
+    );
+}
+
+#[tokio::test]
 async fn a_400_that_says_the_key_is_bad_is_a_rejected_key() {
     let body = json!({ "error": { "message": "API key not valid. Please pass a valid API key." } });
     let (_server, client) = serve(400, body).await;

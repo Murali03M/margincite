@@ -108,7 +108,7 @@ fn refused_message(category: &Option<String>) -> String {
 fn http_message(status: u16) -> String {
     match status {
         401 | 403 => format!("The engine rejected the API key (HTTP {status})."),
-        429 => "The engine is rate limiting requests (HTTP 429).".to_string(),
+        429 => "The engine refused the request because the key's rate limit or quota is used up (HTTP 429). Check the plan and billing for this key with the provider.".to_string(),
         other => format!("The engine answered with HTTP {other}."),
     }
 }

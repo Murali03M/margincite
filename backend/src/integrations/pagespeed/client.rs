@@ -28,6 +28,10 @@ pub enum PageSpeedError {
     Rejected,
     #[error("PageSpeed is limiting requests right now. Try again later.")]
     RateLimited,
+    /// Requests without a key share one allowance across everyone, and it is
+    /// usually spent. Waiting does not help; a key does.
+    #[error("Google is not accepting page speed tests without an API key right now. Add a free PageSpeed key in Settings.")]
+    NoKeyLimit,
     #[error("PageSpeed took too long to test this page.")]
     TimedOut,
     #[error("PageSpeed could not test this page.")]
@@ -79,8 +83,8 @@ impl PageSpeedClient {
         PageSpeedClient::new(PRODUCTION_BASE)
     }
 
-    /// Tests `page_url` as a phone would load it. Works without a key at a
-    /// low request rate.
+    /// Tests `page_url` as a phone would load it. A key is optional, but
+    /// Google often refuses requests without one.
     pub async fn measure(
         &self,
         page_url: &str,
@@ -101,7 +105,7 @@ impl PageSpeedClient {
         let response = self.http.get(url).send().await.map_err(network_error)?;
         let status = response.status().as_u16();
         if !(200..300).contains(&status) {
-            return Err(refusal(status, response).await);
+            return Err(refusal(status, response, api_key.is_some()).await);
         }
         let body = read_capped(response, MAX_BODY_BYTES)
             .await
@@ -138,11 +142,12 @@ fn network_error(err: reqwest::Error) -> PageSpeedError {
 
 /// A non-success answer. Only a 400 reads its body, to tell a bad key from a
 /// bad page; the body is never kept.
-async fn refusal(status: u16, response: reqwest::Response) -> PageSpeedError {
+async fn refusal(status: u16, response: reqwest::Response, has_key: bool) -> PageSpeedError {
     tracing::warn!(status, "PageSpeed answered with an error");
     match status {
         401 | 403 => PageSpeedError::Rejected,
-        429 => PageSpeedError::RateLimited,
+        429 if has_key => PageSpeedError::RateLimited,
+        429 => PageSpeedError::NoKeyLimit,
         400 => match read_capped(response, MAX_ERROR_BODY).await {
             Ok(body) if mentions_key(&body) => PageSpeedError::Rejected,
             _ => PageSpeedError::Failed,

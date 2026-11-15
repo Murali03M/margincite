@@ -17,7 +17,7 @@ You add a site, it crawls the pages, runs the checks, and gives a ranked list of
 | Crawl and site health | A score, every page found, and checks for titles, headings, links, structured data, robots rules and AI-crawler access | Nothing |
 | Suggestions | A ranked to-do list built from the failed checks, with the pages each one affects | Nothing |
 | Keywords | Checks that each target keyword is used where it counts | Nothing |
-| Page speed | Core Web Vitals and performance scores | Works without a key; a free Google PageSpeed Insights key raises the limit |
+| Page speed | Core Web Vitals and performance scores | A free Google PageSpeed Insights key |
 | Organic traffic and positions | Clicks, impressions and positions from your own search data | Google Search Console |
 | Backlinks | How many links point at the site and which pages they reach | Bing Webmaster Tools key (free) |
 | AI visibility and mentions | Which assistants mention or cite you, and for which questions | A key for at least one AI provider |

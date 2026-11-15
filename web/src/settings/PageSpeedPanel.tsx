@@ -8,7 +8,7 @@ import { Field } from "../ui/Field";
 import { Panel } from "../ui/Panel";
 import { ConfirmRemove, KeyState, Problem } from "./parts";
 
-/** An optional Google PageSpeed key. Without one, page speed still works within Google's shared allowance. */
+/** The Google PageSpeed key. Without one, checks rely on Google's shared allowance, which is usually used up. */
 export function PageSpeedPanel({ pagespeed, locked }: { pagespeed: Settings["pagespeed"]; locked: boolean }) {
 	const save = useSavePageSpeed();
 	const remove = useRemovePageSpeed();
@@ -31,8 +31,8 @@ export function PageSpeedPanel({ pagespeed, locked }: { pagespeed: Settings["pag
 	return (
 		<Panel title="Page speed">
 			<p className="text-sm leading-relaxed text-ink-soft">
-				Page speed checks use Google PageSpeed Insights and work without setup. A key is optional: add one if checks start failing because
-				Google's shared allowance has run out. It is free from Google Cloud.
+				Page speed checks use Google PageSpeed Insights. Add a key: Google shares one small allowance between everyone who has none, and
+				it is usually used up, so checks without a key tend to fail. The key is free from Google Cloud.
 			</p>
 			<p className="text-xs text-ink-soft">
 				API key: <KeyState set={pagespeed.key_set} source={pagespeed.source} />

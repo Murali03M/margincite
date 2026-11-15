@@ -306,11 +306,11 @@ test("DataForSEO: save, balance, test failure, and what it unlocks", async () =>
 	expect(await data.findByText("Not set")).toBeInTheDocument();
 });
 
-test("page speed key is optional, saved write-only and removable", async () => {
+test("page speed key is asked for, saved write-only and removable", async () => {
 	const state = mockSettings(settings());
 	renderApp("/settings");
 	const speed = within(await screen.findByRole("region", { name: "Page speed" }));
-	expect(speed.getByText(/optional/i)).toBeInTheDocument();
+	expect(speed.getByText(/checks without a key tend to fail/i)).toBeInTheDocument();
 	await userEvent.type(speed.getByLabelText("PageSpeed API key"), CANARY);
 	await userEvent.click(speed.getByRole("button", { name: "Save PageSpeed key" }));
 	expect(await speed.findByText(/Saved here/)).toBeInTheDocument();

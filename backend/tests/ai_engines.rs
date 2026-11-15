@@ -375,7 +375,7 @@ async fn grok_without_a_message_or_with_a_wrong_shape_is_unreadable() {
 async fn grok_http_failures_become_plain_errors_that_never_repeat_the_body() {
     for (status, message) in [
         (401, "The engine rejected the API key (HTTP 401)."),
-        (429, "The engine is rate limiting requests (HTTP 429)."),
+        (429, "The engine refused the request because the key's rate limit or quota is used up (HTTP 429). Check the plan and billing for this key with the provider."),
         (503, "The engine answered with HTTP 503."),
     ] {
         let server = MockServer::start().await;
