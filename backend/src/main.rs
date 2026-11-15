@@ -8,8 +8,9 @@ use margincite::crawl::runner::{CrawlDeps, CrawlJob, CrawlSettings};
 use margincite::integrations::bing::sync::BingSyncJob;
 use margincite::integrations::google::sync::GoogleSyncJob;
 use margincite::jobs::queue::Lane;
-use margincite::speed::run::SpeedRunJob;
 use margincite::jobs::worker::{self, JobHandler, Timing};
+use margincite::rankings::run::{RankRunJob, KIND as RANK_KIND};
+use margincite::speed::run::SpeedRunJob;
 use margincite::{service, AppState};
 use tokio_util::sync::CancellationToken;
 
@@ -92,8 +93,8 @@ async fn renderer_for(state: &AppState) -> Arc<dyn Renderer> {
     }
 }
 
-/// AI runs take minutes, so they get a worker loop of their own and crawls and
-/// syncs never wait behind them.
+/// AI runs and rank runs take minutes, so each gets a worker loop of its own and
+/// crawls and syncs never wait behind them.
 async fn run_workers(state: AppState, shutdown: CancellationToken) {
     let renderer = renderer_for(&state).await;
     let deps = CrawlDeps {
@@ -120,13 +121,22 @@ async fn run_workers(state: AppState, shutdown: CancellationToken) {
             state.config.clone(),
             state.pagespeed.clone(),
         )),
+        Arc::new(RankRunJob::new(
+            state.pool.clone(),
+            state.config.clone(),
+            state.dataforseo.clone(),
+        )),
         Arc::new(AiRunJob::new(
             state.pool.clone(),
             state.config.clone(),
             state.engines.clone(),
         )),
     ];
-    let lanes = [Lane::Only(&[AI_KIND]), Lane::Except(&[AI_KIND])];
+    let lanes = [
+        Lane::Only(&[AI_KIND]),
+        Lane::Only(&[RANK_KIND]),
+        Lane::Except(&[AI_KIND, RANK_KIND]),
+    ];
     let loops = lanes.map(|lane| {
         worker::run_lane(
             state.pool.clone(),
@@ -136,6 +146,6 @@ async fn run_workers(state: AppState, shutdown: CancellationToken) {
             shutdown.clone(),
         )
     });
-    let [ai, general] = loops;
-    tokio::join!(ai, general);
+    let [ai, rank, general] = loops;
+    tokio::join!(ai, rank, general);
 }

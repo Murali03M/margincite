@@ -15,6 +15,7 @@ pub mod integrations;
 pub mod jobs;
 pub mod keywords;
 pub mod metrics;
+pub mod rankings;
 pub mod secrets;
 pub mod settings;
 pub mod sites;
@@ -27,6 +28,7 @@ use ai::engines::{EngineBases, EngineFactory};
 use auth::{Authenticator, DevTokenAuthenticator};
 use config::Config;
 use integrations::bing::BingClient;
+use integrations::dataforseo::DataForSeoClient;
 use integrations::google::{GoogleClient, GoogleHosts};
 use integrations::pagespeed::PageSpeedClient;
 
@@ -42,8 +44,11 @@ pub struct AppState {
     pub pagespeed: Arc<PageSpeedClient>,
     /// Builds each workspace's AI engines. Tests swap in one that points at a mock.
     pub engines: Arc<EngineFactory>,
-    /// DataForSEO's address. Tests swap in a mock.
+    /// DataForSEO's address, for the credential test. Tests swap in a mock.
     pub dataforseo_base: String,
+    /// Talks to DataForSEO for rankings and keyword data. Tests swap in one
+    /// that points at a mock.
+    pub dataforseo: Arc<DataForSeoClient>,
     pub(crate) auth: Arc<dyn Authenticator>,
     /// Counts every request by the caller's address.
     pub(crate) limiter: Arc<http::RateLimiter>,
@@ -66,6 +71,7 @@ impl AppState {
             pagespeed: Arc::new(PageSpeedClient::production()),
             engines,
             dataforseo_base: settings::test_provider::DATAFORSEO_BASE.to_string(),
+            dataforseo: Arc::new(DataForSeoClient::production()),
             auth,
             limiter: Arc::new(http::RateLimiter::new(120)),
             workspace_limiter: Arc::new(http::RateLimiter::new(120)),
@@ -108,6 +114,7 @@ impl AppState {
     /// The same state talking to a different DataForSEO address. For tests.
     pub fn with_dataforseo(mut self, base_url: &str) -> Self {
         self.dataforseo_base = base_url.to_string();
+        self.dataforseo = Arc::new(DataForSeoClient::new(base_url));
         self
     }
 }

@@ -8,6 +8,7 @@ pub mod catalog;
 pub mod content;
 pub mod context;
 pub mod keywords;
+pub mod rankings;
 pub mod search;
 pub mod speed;
 pub mod store;
@@ -26,6 +27,7 @@ pub fn run_all(ctx: &CrawlContext) -> Vec<Finding> {
         keywords::run(ctx),
         search::run(ctx),
         speed::run(ctx),
+        rankings::run(ctx),
     ]
     .concat();
     findings.sort_by(|a, b| (a.check_id, &a.target).cmp(&(b.check_id, &b.target)));
@@ -129,6 +131,7 @@ mod catalog_tests {
             search_console: true,
             ai_run: true,
             speed: true,
+            rankings: true,
         });
         assert!(none < keywords && keywords < everything);
         let all: u32 = catalog::all().iter().map(|c| u32::from(c.severity)).sum();

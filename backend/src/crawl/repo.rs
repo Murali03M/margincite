@@ -596,6 +596,7 @@ pub async fn load_context(
             .await?,
         ai: crate::ai::answers::load_ai_data(pool, workspace_id, site_id).await?,
         speed: crate::speed::repo::load_speed_data(pool, workspace_id, site_id).await?,
+        rankings: crate::rankings::repo::load_ranking_data(pool, workspace_id, site_id).await?,
         site_host,
     })
 }

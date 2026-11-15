@@ -150,10 +150,15 @@ async fn spawn(
 #[allow(dead_code)]
 pub mod bing;
 #[allow(dead_code)]
+pub mod dataforseo;
+#[allow(dead_code)]
 pub mod google;
 
 #[allow(dead_code)]
 pub mod ai;
+
+#[allow(dead_code)]
+pub mod rankings;
 
 #[allow(dead_code)]
 pub mod speed;

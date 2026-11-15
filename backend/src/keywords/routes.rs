@@ -147,6 +147,7 @@ async fn create_keyword(
     let row = repo::create(&state.pool, ws, site_id, &keyword, target.as_deref()).await?;
     // The checks list must not call a keyword's checks passed before they ran.
     refresh_checks(&state.pool, ws, site_id).await;
+    crate::rankings::run::start_schedule(&state.pool, &state.config, ws, site_id).await;
     let out = single(present(&state, ws, site_id, vec![row]).await?)?;
     Ok((StatusCode::CREATED, Json(Envelope::ok(out))))
 }

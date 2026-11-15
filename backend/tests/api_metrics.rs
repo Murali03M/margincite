@@ -72,7 +72,7 @@ async fn a_new_site_returns_every_block_with_its_reason(pool: PgPool) {
     );
     assert_eq!(
         data["visibility"],
-        json!({"percent": null, "in_top_10": null, "keywords": 0,
+        json!({"percent": null, "in_top_10": null, "keywords": 0, "source": null,
                "reason": "Add target keywords to see visibility."})
     );
     assert_eq!(

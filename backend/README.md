@@ -97,6 +97,10 @@ Besides the technical and content checks, seven answer-readiness checks (questio
 
 Page speed comes from Google PageSpeed Insights and needs no setup; an API key in Settings (or `PAGESPEED_API_KEY`) only raises the request limit. It tests the home page and four other pages after each crawl, or on demand. In tests PageSpeed is a local mock like every other outside service.
 
+## Search data (DataForSEO)
+
+A DataForSEO login (Settings, or `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`) unlocks rank tracking, Google AI Overview tracking, search volume and keyword ideas. It is **paid per use** (DataForSEO asks for a $50 minimum top-up), and Margincite never calls it without the workspace's own login. Rough prices, from DataForSEO's pricing pages: a ranking check costs about **$0.022 per keyword** (a 100-result Google page is ten $0.002 pages, plus $0.002 for the AI Overview option), so 50 keywords cost about $1.10 a check, around $33 a month if checked daily or $4.70 weekly. Search volume and keyword ideas cost $0.09 a request however many keywords it holds. The Usage screen shows what was spent as an estimate; the DataForSEO dashboard is the real bill. Turn rank tracking off per site in the site's settings, or check weekly, to spend less. In tests DataForSEO is a local mock like every other outside service.
+
 ## Tests
 
 Tests never contact a real website. Crawls in tests target a local fake site.

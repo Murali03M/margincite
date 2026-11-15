@@ -14,6 +14,8 @@ pub enum Need {
     AiRun,
     /// At least one page speed result without an error.
     Speed,
+    /// At least one keyword checked in the site's search results.
+    Rankings,
 }
 
 impl Need {
@@ -24,6 +26,9 @@ impl Need {
             Need::SearchConsole => "Connect Google Search Console to run this check.",
             Need::AiRun => "Run an AI visibility check to see this.",
             Need::Speed => "Run a page speed check to see this.",
+            Need::Rankings => {
+                "Check your keyword rankings to see this. It needs a DataForSEO login in Settings."
+            }
         }
     }
 }
@@ -35,6 +40,7 @@ pub struct Available {
     pub search_console: bool,
     pub ai_run: bool,
     pub speed: bool,
+    pub rankings: bool,
 }
 
 impl Available {
@@ -44,6 +50,7 @@ impl Available {
             Need::SearchConsole => self.search_console,
             Need::AiRun => self.ai_run,
             Need::Speed => self.speed,
+            Need::Rankings => self.rankings,
         }
     }
 }
@@ -364,6 +371,18 @@ static CHECKS: &[CheckDef] = &[
         "On a phone, these pages take too long to respond to a tap. This uses Google's real-visitor figure for interaction (over 200 ms) when there is one, and otherwise the lab test's blocking time (over 300 ms).",
         "Cut or delay scripts you do not need on first load, and split long-running scripts into smaller pieces.",
     ), SPEED),
+    needing(def(
+        "rank_dropped", T, 2, 2,
+        "Keywords that dropped in Google's results",
+        "In the latest check of Google's results, these keywords fell 5 or more places since the check before, or left the top 100. Rankings move for many reasons, and this is a sample from the days you checked.",
+        "Open the page that used to rank and see what changed on it or on the sites above it. Check that it still loads, is not blocked from search, and still answers the search plainly.",
+    ), RANKINGS),
+    needing(def(
+        "ai_overview_not_cited", AI, 2, 3,
+        "Keywords where Google's AI Overview cites other sites, not yours",
+        "For these keywords Google showed an AI Overview in the latest check, and it linked to other sites and not to yours. Overviews change from search to search, so this is a sample, not a measure.",
+        "Look at which sites the overview cites and what they cover that your page does not. Give the page a short, direct answer near the top, with the facts and sources people look for.",
+    ), RANKINGS),
     def(
         "answer_no_question_headings", AI, 1, 2,
         "Pages with no heading phrased as a question",
@@ -413,3 +432,4 @@ const SEARCH: &[Need] = &[Need::SearchConsole];
 const SEARCH_KEYWORDS: &[Need] = &[Need::Keywords, Need::SearchConsole];
 const AI_RUN: &[Need] = &[Need::AiRun];
 const SPEED: &[Need] = &[Need::Speed];
+const RANKINGS: &[Need] = &[Need::Rankings];

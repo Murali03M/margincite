@@ -112,6 +112,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::metrics::routes::routes())
         .merge(crate::ai::routes::routes())
         .merge(crate::speed::routes::routes())
+        .merge(crate::rankings::routes::routes())
         .merge(crate::settings::routes::routes())
         .fallback(unknown)
         .layer(middleware::from_fn_with_state(

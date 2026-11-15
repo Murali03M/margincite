@@ -5,8 +5,10 @@
 //! query and return the block struct with its values set and `reason: None`.
 
 pub mod ai;
+pub mod ai_overviews;
 pub mod backlinks;
 pub mod organic;
+pub mod rankings;
 pub mod routes;
 pub mod site_health;
 pub mod speed;
@@ -42,6 +44,8 @@ pub struct Metrics {
     pub organic: organic::Organic,
     pub backlinks: backlinks::Backlinks,
     pub speed: speed::Speed,
+    pub rankings: rankings::Rankings,
+    pub ai_overviews: ai_overviews::AiOverviews,
 }
 
 pub async fn load(pool: &PgPool, workspace_id: Uuid, site_id: Uuid) -> Metrics {
@@ -75,6 +79,16 @@ pub async fn load(pool: &PgPool, workspace_id: Uuid, site_id: Uuid) -> Metrics {
             "speed",
             site_id,
             speed::load(pool, workspace_id, site_id).await,
+        ),
+        rankings: settle(
+            "rankings",
+            site_id,
+            rankings::load(pool, workspace_id, site_id).await,
+        ),
+        ai_overviews: settle(
+            "ai_overviews",
+            site_id,
+            ai_overviews::load(pool, workspace_id, site_id).await,
         ),
     }
 }

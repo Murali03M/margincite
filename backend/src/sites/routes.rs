@@ -157,7 +157,9 @@ async fn put_settings(
     Json(body): Json<SettingsBody>,
 ) -> Result<Json<Envelope<SettingsOut>>, AppError> {
     let change = checked_change(body)?;
-    let settings = repo::update_settings(&state.pool, principal.workspace_id, id, &change).await?;
+    let ws = principal.workspace_id;
+    let settings = repo::update_settings(&state.pool, ws, id, &change).await?;
+    crate::rankings::run::start_schedule(&state.pool, &state.config, ws, id).await;
     Ok(Json(Envelope::ok(settings_out(settings))))
 }
 

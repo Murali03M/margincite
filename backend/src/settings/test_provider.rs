@@ -4,11 +4,10 @@
 
 use std::time::Duration;
 
-use base64::engine::general_purpose::STANDARD;
-use base64::Engine as _;
 use serde_json::json;
 
 use crate::ai::engines::{claude, http_client, join, send, EngineBases, EngineError, EngineId};
+use crate::integrations::dataforseo::{Credentials, DataForSeoClient, DataForSeoError};
 
 pub const DATAFORSEO_BASE: &str = "https://api.dataforseo.com";
 /// A test runs inside a request, so it waits far less than an answer does.
@@ -60,31 +59,21 @@ pub async fn provider(
     send(request).await.map(|_| ()).map_err(sentence)
 }
 
-/// The account balance in US dollars when the login works.
-/// `GET /v3/appendix/user_data` with basic auth; the balance is at
-/// `tasks[0].result[0].money.balance`.
+/// The account balance in US dollars when the login works. The answer is read
+/// by the DataForSEO client, which the rest of the app uses too; its errors
+/// are turned into the sentences shown beside the Settings form.
 pub async fn dataforseo(base: &str, login: &str, password: &str) -> Result<Option<f64>, String> {
-    let token = STANDARD.encode(format!("{login}:{password}"));
-    let request = http_client(PROBE_TIMEOUT)
-        .get(join(base, "/v3/appendix/user_data"))
-        .header("authorization", format!("Basic {token}"));
-    let body = send(request).await.map_err(|err| match err {
-        EngineError::Http(401 | 403) => "The login or password was rejected.".to_string(),
-        EngineError::Http(402) => "The account is out of credit.".to_string(),
-        other => sentence(other),
-    })?;
-    let task = body.pointer("/tasks/0");
-    let code = task
-        .and_then(|t| t.get("status_code"))
-        .and_then(|c| c.as_i64());
-    match code {
-        Some(40100..=40199) => return Err("The login or password was rejected.".to_string()),
-        Some(c) if c != 20000 => {
-            return Err("DataForSEO did not accept the request.".to_string());
-        }
-        _ => {}
-    }
-    Ok(body
-        .pointer("/tasks/0/result/0/money/balance")
-        .and_then(|b| b.as_f64()))
+    let client = DataForSeoClient::with_timeout(base, PROBE_TIMEOUT);
+    client
+        .account_balance(&Credentials { login, password })
+        .await
+        .map_err(|err| match err {
+            DataForSeoError::Rejected => "The login or password was rejected.".to_string(),
+            DataForSeoError::OutOfCredit => "The account is out of credit.".to_string(),
+            DataForSeoError::TimedOut => "The provider did not answer in time.".to_string(),
+            DataForSeoError::Unrecognised => "The provider's answer could not be read.".to_string(),
+            DataForSeoError::RateLimited | DataForSeoError::Failed => {
+                "DataForSEO did not accept the request.".to_string()
+            }
+        })
 }

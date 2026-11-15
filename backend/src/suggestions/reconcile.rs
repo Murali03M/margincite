@@ -99,7 +99,10 @@ async fn upsert_items(
 /// returned an error proves nothing, so its items keep their status. A
 /// keyword item's target reads `"keyword" on <address>`, so the page it needs
 /// read is the address in its evidence. A `broken_page` item follows the same rule: it is done once the page reads
-/// successfully, and is found again, so stays open, while it does not.
+/// successfully, and is found again, so stays open, while it does not. The
+/// ranking items (`rank_dropped`, `ai_overview_not_cited`) are named for a
+/// keyword in Google's results, so they too are settled by the page in their
+/// evidence.
 ///
 /// A check that could not run in this crawl, because the site has lost what
 /// it needs (Search Console, keywords, an AI run), found nothing for lack of
@@ -129,7 +132,9 @@ async fn resolve_missing(
            AND (i.target_kind = 'site' OR EXISTS (
                SELECT 1 FROM pages p
                WHERE p.crawl_id = $3 AND p.workspace_id = $1
-                 AND p.url = CASE WHEN s.check_id LIKE 'keyword\\_%' OR s.check_id = 'search_striking_distance'
+                 AND p.url = CASE WHEN s.check_id LIKE 'keyword\\_%'
+                                      OR s.check_id IN ('search_striking_distance', 'rank_dropped',
+                                                        'ai_overview_not_cited')
                                  THEN i.evidence->>'url' ELSE i.target END
                  AND p.fetch_error IS NULL AND p.status_code < 400))",
     )

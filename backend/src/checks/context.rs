@@ -195,6 +195,29 @@ pub struct SpeedData {
     pub pages: Vec<SpeedPage>,
 }
 
+/// A keyword's newest search result and the one before it, in the same place.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RankedKeyword {
+    pub keyword: String,
+    /// The site's page that ranks, when one does.
+    pub url: Option<String>,
+    /// `None` is "not in the top 100".
+    pub position: Option<i32>,
+    /// `None` when there is no earlier check; `Some(None)` when the earlier
+    /// check had the site outside the top 100.
+    pub previous: Option<Option<i32>>,
+    /// `cited`, `present`, `absent` or `unknown`.
+    pub ai_overview: String,
+    /// The domains Google's AI Overview cited.
+    pub cited_domains: Vec<String>,
+}
+
+/// The site's latest search results for its keywords.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RankingData {
+    pub keywords: Vec<RankedKeyword>,
+}
+
 /// Everything a crawl found, loaded once and read by every check.
 #[derive(Debug, Clone)]
 pub struct CrawlContext {
@@ -210,6 +233,8 @@ pub struct CrawlContext {
     pub ai: Option<AiData>,
     /// `None` until a page has been tested without an error.
     pub speed: Option<SpeedData>,
+    /// `None` until a keyword has been checked in the site's search results.
+    pub rankings: Option<RankingData>,
     /// The site's host, without `www.`.
     pub site_host: String,
 }
@@ -325,6 +350,7 @@ pub mod fixtures {
             search: None,
             ai: None,
             speed: None,
+            rankings: None,
             site_host: "example.com".into(),
         }
     }

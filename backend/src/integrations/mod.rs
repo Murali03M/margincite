@@ -2,6 +2,7 @@
 //! set up without ever exposing a key.
 
 pub mod bing;
+pub mod dataforseo;
 pub mod google;
 pub mod pagespeed;
 pub mod status;

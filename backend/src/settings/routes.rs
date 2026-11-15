@@ -499,6 +499,7 @@ async fn put_dataforseo(
     )
     .await?;
     probe_dataforseo(&state, ws).await?;
+    crate::rankings::run::start_schedules(&state.pool, &state.config, ws).await;
     dataforseo_state(&state, ws).await
 }
 

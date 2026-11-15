@@ -103,6 +103,41 @@ pub async fn enqueue_site_job_unless_queued(
     Ok(result.rows_affected() == 1)
 }
 
+/// Queues a job of this kind for one site only when none is waiting, and
+/// leaves a waiting one exactly as it is: unlike `enqueue_site_job_unless_queued`
+/// it never pulls a later job forward. For starting a schedule, where setting
+/// something up must not bring a paid run closer. Returns whether a job was
+/// queued.
+pub async fn enqueue_site_job_if_none(
+    pool: &sqlx::PgPool,
+    kind: &str,
+    workspace_id: Uuid,
+    site_id: Uuid,
+    run_at: OffsetDateTime,
+) -> anyhow::Result<bool> {
+    let payload = serde_json::json!({ "workspace_id": workspace_id, "site_id": site_id });
+    let mut tx = pool.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("{kind}:{site_id}"))
+        .execute(&mut *tx)
+        .await?;
+    let result = sqlx::query(
+        "INSERT INTO jobs (id, kind, payload, status, run_at)
+         SELECT $3, $1, $4, 'queued', $5
+         WHERE NOT EXISTS (
+             SELECT 1 FROM jobs WHERE kind = $1 AND status = 'queued' AND payload->>'site_id' = $2)",
+    )
+    .bind(kind)
+    .bind(site_id.to_string())
+    .bind(Uuid::new_v4())
+    .bind(&payload)
+    .bind(run_at)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(result.rows_affected() == 1)
+}
+
 /// Remembers which crawl a job is running, so a retry of the job reuses it.
 pub async fn attach_crawl(pool: &sqlx::PgPool, id: Uuid, crawl_id: Uuid) -> anyhow::Result<()> {
     sqlx::query("UPDATE jobs SET payload = payload || $2 WHERE id = $1")
