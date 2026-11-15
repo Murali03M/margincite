@@ -89,6 +89,10 @@ curl -s http://127.0.0.1:8787/api/v1/crawls/CRAWL_ID \
 
 The crawler contact (Settings, or `CRAWLER_CONTACT`) is sent on every request the crawler makes. Set it to an address a site owner can use before you point this at a real site.
 
+## Checks that need nothing else
+
+Besides the technical and content checks, seven answer-readiness checks (question headings, a short opening, lists and tables, outside sources, Article, Organization and FAQ structured data) read only the crawled pages. A page crawled before they existed is skipped until the next crawl. `API.md` lists them.
+
 ## Tests
 
 Tests never contact a real website. Crawls in tests target a local fake site.

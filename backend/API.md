@@ -59,8 +59,12 @@ Endpoints:
 { title, meta_description, h1s: string[], headings: [{ level, text }], canonical, robots_meta,
   has_viewport, word_count, structured_data: any[], structured_data_errors,
   links: [{ url, text, nofollow }], images: [{ src, alt | null }], has_scripts,
-  published, modified, author }
+  published, modified, author,
+  question_headings, lists, tables, first_paragraph_words, faq_schema, howto_schema,
+  article_schema, organization_schema, breadcrumb_schema, outbound_citations }
 ```
+
+The last ten facts (answer readiness) are numbers or booleans, or `null` for pages crawled before they existed. `null` means unknown: the checks that read them skip the page and never fail it. A recrawl fills them in.
 
 `text` is the page's extracted text, or `null` for older crawls.
 
@@ -249,3 +253,19 @@ Asks AI assistants the questions customers ask and notes whether the site is men
 Detection: `mentioned` is a whole-word, case-insensitive match of the brand name or an alias, or the site's host (with or without `www.`) in the answer text, so "Apple" is not found in "pineapple". `cited` is a citation on the site's host or a subdomain; `citation_rank` is the 1-based position of the first such citation. Competitors are found by a cited domain, the domain in the text, or the domain's first label (three letters or more) as a whole word. Gemini's citation addresses are Google redirects that are never followed; its citation domain is read from the citation title, so it is empty when the title is not a host name.
 
 A run is an `ai_run` job. The person's run queues one with the run's id; a weekly run is queued when the first question is added (if an engine is set up) and after each run, and makes its own `scheduled` run when it comes due, unless a run is already under way. Each engine is asked at most 2 questions at a time, one engine failing never fails the run, and a retried job asks again only what it has not stored. When a run completes the checks run again on the latest crawl: `ai_not_mentioned` (category ai readiness) has one item per question, target `"<question>"` with the quotes, when at least one engine answered and none mentioned or cited the site; the item resolves when a later run does.
+
+### Answer-readiness checks
+
+Seven checks in the `ai_readiness` category read only the crawled page, so they need no outside data. They make a page easier for an AI answer to quote; they do not promise an AI Overview or a citation. Page checks apply to working HTML pages of 300 or more words that are not the home page, and skip pages whose facts are unknown.
+
+| id | severity | effort | fires when |
+|---|---|---|---|
+| `answer_no_question_headings` | 1 | 2 | no heading ends in `?` or starts with who, what, when, where, why, how, can, does, is, are, should |
+| `answer_long_opening` | 1 | 1 | the first paragraph outside navigation is over 80 words |
+| `answer_no_lists_or_tables` | 1 | 2 | 600 or more words and no list or table in the main text |
+| `answer_no_sources` | 1 | 2 | 600 or more words and no link to another host in the main text |
+| `schema_no_article` | 2 | 2 | the page has a date or an author but no Article, BlogPosting, NewsArticle, TechArticle or ScholarlyArticle structured data |
+| `schema_no_organization` | 2 | 1 | site-level: the home page has no Organization, Corporation, LocalBusiness, NGO or WebSite structured data |
+| `schema_faq_missing` | 1 | 2 | 3 or more question headings and no FAQPage structured data |
+
+Structured data types are found anywhere in a JSON-LD block (`@graph`, arrays, nested objects, `@type` arrays). "Main text" leaves out `nav`, `header`, `footer` and `aside`.

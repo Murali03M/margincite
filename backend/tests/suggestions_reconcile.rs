@@ -312,8 +312,10 @@ async fn score_is_100_with_no_open_items_and_lower_with_more(pool: PgPool) {
     assert!(rank::catalog_severity_total() > total);
 }
 
-/// The catalog's severities before the keyword checks were added.
-const SEVERITY_BEFORE_KEYWORD_CHECKS: u32 = 52;
+/// The severities of the checks that need nothing but the crawl: 52 before
+/// the keyword checks were added, plus 9 for the seven answer-readiness
+/// checks (1+1+1+1+2+2+1).
+const SEVERITY_BEFORE_KEYWORD_CHECKS: u32 = 52 + 9;
 
 #[sqlx::test]
 async fn checks_that_cannot_run_are_left_out_of_the_score(pool: PgPool) {

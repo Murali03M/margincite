@@ -261,6 +261,16 @@ pub mod fixtures {
             published: Some("2026-01-01".into()),
             modified: None,
             author: Some("A. Writer".into()),
+            question_headings: Some(1),
+            lists: Some(1),
+            tables: Some(0),
+            first_paragraph_words: Some(40),
+            faq_schema: Some(false),
+            howto_schema: Some(false),
+            article_schema: Some(true),
+            organization_schema: Some(true),
+            breadcrumb_schema: Some(false),
+            outbound_citations: Some(1),
         };
         PageView {
             url: url.to_string(),

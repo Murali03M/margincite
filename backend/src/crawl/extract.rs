@@ -2,6 +2,8 @@ use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+use super::answer_facts;
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Heading {
     pub level: u8,
@@ -41,6 +43,28 @@ pub struct PageFacts {
     pub published: Option<String>,
     pub modified: Option<String>,
     pub author: Option<String>,
+    /// Answer-readiness facts. Pages stored before these existed read as
+    /// `None`, which means unknown, never "missing".
+    #[serde(default)]
+    pub question_headings: Option<u32>,
+    #[serde(default)]
+    pub lists: Option<u32>,
+    #[serde(default)]
+    pub tables: Option<u32>,
+    #[serde(default)]
+    pub first_paragraph_words: Option<u32>,
+    #[serde(default)]
+    pub faq_schema: Option<bool>,
+    #[serde(default)]
+    pub howto_schema: Option<bool>,
+    #[serde(default)]
+    pub article_schema: Option<bool>,
+    #[serde(default)]
+    pub organization_schema: Option<bool>,
+    #[serde(default)]
+    pub breadcrumb_schema: Option<bool>,
+    #[serde(default)]
+    pub outbound_citations: Option<u32>,
 }
 
 const TEXT_LIMIT: usize = 200_000;
@@ -54,7 +78,8 @@ pub fn extract(html: &str, page_url: &Url) -> PageFacts {
     let text = visible_text(&document);
     let word_count = text.split_whitespace().count() as u32;
     let text = text.chars().take(TEXT_LIMIT).collect();
-    let (structured_data, structured_data_errors) = structured_data(&document);
+    let (structured_data, structured_data_errors) = structured_blocks(&document);
+    let answer = answer_facts::read(&document, page_url, &structured_data);
     PageFacts {
         title: first_text(&document, "title"),
         meta_description: meta_named(&document, "description"),
@@ -80,6 +105,16 @@ pub fn extract(html: &str, page_url: &Url) -> PageFacts {
         links: links(&document, page_url),
         images: images(&document),
         has_scripts: document.select(&sel("script")).next().is_some(),
+        question_headings: Some(answer.question_headings),
+        lists: Some(answer.lists),
+        tables: Some(answer.tables),
+        first_paragraph_words: Some(answer.first_paragraph_words),
+        faq_schema: Some(answer.faq_schema),
+        howto_schema: Some(answer.howto_schema),
+        article_schema: Some(answer.article_schema),
+        organization_schema: Some(answer.organization_schema),
+        breadcrumb_schema: Some(answer.breadcrumb_schema),
+        outbound_citations: Some(answer.outbound_citations),
     }
 }
 
@@ -249,7 +284,7 @@ fn images(document: &Html) -> Vec<Image> {
         .collect()
 }
 
-fn structured_data(document: &Html) -> (Vec<serde_json::Value>, u32) {
+pub(crate) fn structured_blocks(document: &Html) -> (Vec<serde_json::Value>, u32) {
     let mut values = Vec::new();
     let mut errors = 0;
     let script = sel("script");

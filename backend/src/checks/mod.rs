@@ -2,6 +2,7 @@
 
 pub mod ai;
 pub mod ai_answers;
+pub mod answer;
 pub mod availability;
 pub mod catalog;
 pub mod content;
@@ -19,6 +20,7 @@ pub fn run_all(ctx: &CrawlContext) -> Vec<Finding> {
         technical::run(ctx),
         ai::run(ctx),
         ai_answers::run(ctx),
+        answer::run(ctx),
         content::run(ctx),
         keywords::run(ctx),
         search::run(ctx),

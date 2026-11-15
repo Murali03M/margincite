@@ -341,6 +341,48 @@ static CHECKS: &[CheckDef] = &[
         "In the latest AI visibility check, none of the assistants asked this question mentioned your site or cited one of its pages in their answer. This is a sample of what assistants said on one day, and answers change from run to run.",
         "Read the answers to see which sites were cited instead. Make sure a page on your site answers this question plainly, with the facts people look for, and that it is easy to find from your other pages.",
     ), AI_RUN),
+    def(
+        "answer_no_question_headings", AI, 1, 2,
+        "Pages with no heading phrased as a question",
+        "People ask AI assistants questions, and a heading that asks the question in plain words makes it easier for an answer to quote the text under it.",
+        "Turn one or two section headings into the questions your readers ask, and answer each one directly below it.",
+    ),
+    def(
+        "answer_long_opening", AI, 1, 1,
+        "Pages that open with a long first paragraph",
+        "The first paragraph is longer than 80 words, so there is no short direct answer near the top for an AI answer to quote.",
+        "Start with a one- or two-sentence answer, then add the detail below it.",
+    ),
+    def(
+        "answer_no_lists_or_tables", AI, 1, 2,
+        "Long pages with no list or table",
+        "Steps, comparisons and facts laid out as a list or table are easier for an AI answer to pick up than the same facts buried in long paragraphs.",
+        "Where the text compares options or gives steps, set it out as a list or a table.",
+    ),
+    def(
+        "answer_no_sources", AI, 1, 2,
+        "Long pages that link to no outside source",
+        "The page makes its case without pointing to any other site. Linking to the studies or official pages behind a claim helps readers and AI tools judge whether to trust it.",
+        "Link the main facts and figures to the original source.",
+    ),
+    def(
+        "schema_no_article", AI, 2, 2,
+        "Articles with no Article structured data",
+        "These pages show a date or an author but do not label themselves as an article in structured data, so machines have to guess what they are.",
+        "Add Article or BlogPosting JSON-LD with the headline, date and author.",
+    ),
+    def(
+        "schema_no_organization", AI, 2, 1,
+        "Home page with no Organization or WebSite structured data",
+        "Structured data on the home page states plainly who runs the site, which helps search engines and AI tools connect your pages to one name.",
+        "Add Organization (or WebSite) JSON-LD to the home page with your name, address and logo.",
+    ),
+    def(
+        "schema_faq_missing", AI, 1, 2,
+        "Pages with several questions but no FAQ structured data",
+        "These pages ask three or more questions in their headings, but the structured data does not say they are a list of questions and answers.",
+        "Add FAQPage JSON-LD that matches the questions and answers shown on the page.",
+    ),
 ];
 
 const KEYWORDS: &[Need] = &[Need::Keywords];
