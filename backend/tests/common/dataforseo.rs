@@ -52,3 +52,19 @@ pub fn organic(rank: i64, domain: &str) -> Value {
     json!({ "type": "organic", "rank_group": rank, "rank_absolute": rank, "domain": domain,
             "url": format!("https://{domain}/page"), "title": format!("Result {rank}") })
 }
+
+pub const VOLUME_PATH: &str = "/dataforseo/v3/keywords_data/google_ads/search_volume/live";
+pub const IDEAS_PATH: &str = "/dataforseo/v3/keywords_data/google_ads/keywords_for_keywords/live";
+
+/// One Google Ads keyword item.
+pub fn ads_item(
+    keyword: &str,
+    volume: Option<i64>,
+    competition: Option<&str>,
+    cpc: Option<f64>,
+) -> Value {
+    json!({ "keyword": keyword, "spell": null, "location_code": 2840, "language_code": "en",
+            "search_partners": false, "competition": competition, "competition_index": 40,
+            "search_volume": volume, "low_top_of_page_bid": 0.5, "high_top_of_page_bid": 1.5,
+            "cpc": cpc, "monthly_searches": null })
+}

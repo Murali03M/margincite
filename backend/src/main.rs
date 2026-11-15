@@ -9,6 +9,7 @@ use margincite::integrations::bing::sync::BingSyncJob;
 use margincite::integrations::google::sync::GoogleSyncJob;
 use margincite::jobs::queue::Lane;
 use margincite::jobs::worker::{self, JobHandler, Timing};
+use margincite::keywords::volumes::KeywordVolumesJob;
 use margincite::rankings::run::{RankRunJob, KIND as RANK_KIND};
 use margincite::speed::run::SpeedRunJob;
 use margincite::{service, AppState};
@@ -120,6 +121,11 @@ async fn run_workers(state: AppState, shutdown: CancellationToken) {
             state.pool.clone(),
             state.config.clone(),
             state.pagespeed.clone(),
+        )),
+        Arc::new(KeywordVolumesJob::new(
+            state.pool.clone(),
+            state.config.clone(),
+            state.dataforseo.clone(),
         )),
         Arc::new(RankRunJob::new(
             state.pool.clone(),

@@ -150,9 +150,10 @@ Lookup order for every value: the workspace's saved value, then the environment 
 
 ## Keywords
 
-`Keyword = { id, keyword, target_url: string | null, landing_url: string | null, landing_source: "set" | "search_console" | "best_match" | "home" | null, position: number | null, clicks: int | null, impressions: int | null }`
+`Keyword = { id, keyword, target_url: string | null, landing_url: string | null, landing_source: "set" | "search_console" | "best_match" | "home" | null, position: number | null, clicks: int | null, impressions: int | null,
+  search_volume: int | null, competition: string | null, cpc: number | null }`
 
-A keyword is a word or phrase the site wants to be found for. `target_url` is the page the person chose for it. `landing_url` is the page the checks judge it on, picked from the latest completed crawl: the chosen page when it was crawled (`set`), else the crawled page Search Console shows most for that query (`search_console`), else the crawled page whose title, main heading and description hold the most of the keyword's words (`best_match`), else the home page (`home`). Both are `null` before the first completed crawl. `position`, `clicks` and `impressions` come from Search Console, last 28 days, and are `null` until it is connected.
+A keyword is a word or phrase the site wants to be found for. `target_url` is the page the person chose for it. `landing_url` is the page the checks judge it on, picked from the latest completed crawl: the chosen page when it was crawled (`set`), else the crawled page Search Console shows most for that query (`search_console`), else the crawled page whose title, main heading and description hold the most of the keyword's words (`best_match`), else the home page (`home`). Both are `null` before the first completed crawl. `position`, `clicks` and `impressions` come from Search Console, last 28 days, and are `null` until it is connected. `search_volume` (average monthly searches), `competition` (`LOW`, `MEDIUM` or `HIGH`) and `cpc` (cost per click in US dollars) come from Google Ads data through DataForSEO, for the site's country and language, and are `null` until refreshed and whenever Google has no data (never zero).
 
 - `GET /sites/{id}/keywords` → `Keyword[]`, oldest first, no meta
 - `POST /sites/{id}/keywords` with `{ "keyword": string, "target_url"?: string }` → 201 `Keyword`. The keyword is trimmed and its spaces collapsed. `target_url` may be a web address on the site or a path such as `/pricing`; blank means none.
@@ -162,6 +163,15 @@ A keyword is a word or phrase the site wants to be found for. `target_url` is th
 - `DELETE /keywords/{id}` → `{ deleted: true }`
 
 Changing keywords does not re-run checks. The next crawl does.
+
+### Keyword research (DataForSEO)
+
+Paid per use, and never asked without the workspace's own DataForSEO login (Settings, or `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`). Each request is counted in `/usage` under `dataforseo` with an estimated $0.09 (DataForSEO bills the Google Ads endpoints per request, whatever the number of keywords).
+
+- `POST /sites/{id}/keywords/volumes` → 202 `{ queued: true }`. Refreshes the volume, competition and cost per click of all the site's keywords with one `POST /v3/keywords_data/google_ads/search_volume/live` request (up to 1000 keywords; a keyword over 80 characters or 10 words, which DataForSEO refuses, is left out and keeps `null`). 422 without a login or without keywords. Only a person starts it; there is no schedule. It is a `keyword_volumes` job, at most one waiting per site. The endpoint allows 12 requests a minute per account: a rate limit (HTTP 429 or status 40202), a timeout or a provider error fails the job so the queue retries it; a rejected login or a balance that has run out ends it, keeps the old numbers and marks the DataForSEO setting with a plain sentence. Keywords are matched to the answer without regard to case.
+- `POST /sites/{id}/keywords/ideas` with `{ "seed": string }` → `{ ideas: [{ keyword, search_volume, competition, cpc }] }`: up to 50 ideas from `keywords_for_keywords/live`, biggest volume first, ideas without a volume last, each keyword once. Nothing is saved. The seed is trimmed and must be at most 80 characters and 10 words with a letter or number in it (422). 422 without a login ("Keyword ideas need a DataForSEO login. Add it in Settings, then try again."); 429 after 20 searches for the workspace in a UTC day ("You have searched for keyword ideas 20 times today. Try again tomorrow."), counted in `keyword_idea_requests`, which has no site and so does not give searches back when a site is deleted; 502 with one of the fixed sentences below when DataForSEO cannot answer. A refusal (422) uses up nothing.
+
+The sentences are the ones in Rankings: login rejected, balance run out, rate limited, too slow, could not answer, or an unrecognised format. The provider's message, the request and the login never reach a stored error, a response or a log line.
 
 ## Checks
 

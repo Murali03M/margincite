@@ -3,4 +3,6 @@
 
 pub mod landing;
 pub mod repo;
+pub mod research;
 pub mod routes;
+pub mod volumes;

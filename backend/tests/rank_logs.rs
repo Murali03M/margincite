@@ -194,3 +194,92 @@ async fn failed_requests_made_with_the_login_leak_it_nowhere(pool: PgPool) {
     assert_clean(&w, "garbage").await;
     assert!(!logged().is_empty(), "the capture works");
 }
+
+#[sqlx::test]
+async fn keyword_research_requests_leak_the_login_nowhere_either(pool: PgPool) {
+    use margincite::jobs::queue::Job;
+    use margincite::keywords::volumes::KeywordVolumesJob;
+
+    install();
+    let w = GoogleWorld::new(pool).await;
+    Mock::given(method("GET"))
+        .and(path("/dataforseo/v3/appendix/user_data"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(df::answer(json!([{ "money": { "balance": 5.0 } }]))),
+        )
+        .mount(&w.mock)
+        .await;
+    w.send(
+        "test-token",
+        reqwest::Method::PUT,
+        "/api/v1/settings/dataforseo",
+        Some(json!({ "login": LOGIN, "password": PASSWORD })),
+    )
+    .await;
+    w.add_keyword("blue widgets").await;
+    let echoed = format!("{LOGIN} {PASSWORD} Basic {} authorization", df::token());
+    let config = Arc::new(common::test_config(common::GOOGLE_SETTINGS));
+    let base = dataforseo_base(&w.mock);
+    let ideas_path = format!("/api/v1/sites/{}/keywords/ideas", w.site_id);
+    let job = Job {
+        id: Uuid::new_v4(),
+        kind: "keyword_volumes".into(),
+        payload: json!({ "workspace_id": w.workspace_id, "site_id": w.site_id }),
+        attempts: 1,
+    };
+    for (status, body) in [
+        (401, echoed.clone()),
+        (402, echoed.clone()),
+        (429, echoed.clone()),
+        (500, echoed.clone()),
+        (200, df::task_failed(40202, &echoed).to_string()),
+        (200, df::task_failed(40200, &echoed).to_string()),
+    ] {
+        w.mock.reset().await;
+        for at in [
+            common::dataforseo::IDEAS_PATH,
+            common::dataforseo::VOLUME_PATH,
+        ] {
+            Mock::given(method("POST"))
+                .and(path(at))
+                .respond_with(ResponseTemplate::new(status).set_body_string(body.clone()))
+                .mount(&w.mock)
+                .await;
+        }
+        let (_, reply) = w
+            .send(
+                "test-token",
+                reqwest::Method::POST,
+                &ideas_path,
+                Some(json!({ "seed": "widgets" })),
+            )
+            .await;
+        let handler = KeywordVolumesJob::new(
+            w.pool.clone(),
+            config.clone(),
+            Arc::new(DataForSeoClient::new(&base)),
+        );
+        let failure = handler
+            .run(&job)
+            .await
+            .err()
+            .map(|err| err.to_string())
+            .unwrap_or_default();
+        let (_, settings) = w.get("/api/v1/settings").await;
+        for (place, text) in [
+            ("ideas reply", reply.to_string()),
+            ("job error", failure),
+            ("settings", settings.to_string()),
+            ("stored", stored(&w).await),
+            ("log", logged()),
+        ] {
+            for secret in secrets() {
+                assert!(
+                    !text.contains(&secret),
+                    "{status}: {secret} in {place}: {text}"
+                );
+            }
+        }
+    }
+}

@@ -26,6 +26,7 @@ const MAX_URL_CHARS: usize = 2048;
 
 pub fn routes() -> Router<AppState> {
     Router::new()
+        .merge(super::research::routes())
         .route(
             "/api/v1/sites/{id}/keywords",
             get(list_keywords).post(create_keyword),
@@ -47,6 +48,11 @@ struct KeywordOut {
     position: Option<f64>,
     clicks: Option<i64>,
     impressions: Option<i64>,
+    /// Monthly searches, from Google Ads data via DataForSEO. `null` until
+    /// refreshed, and when Google has no data.
+    search_volume: Option<i32>,
+    competition: Option<String>,
+    cpc: Option<f64>,
 }
 
 /// The keywords with the page each one lands on, judged against the latest
@@ -84,6 +90,9 @@ async fn present(
                 position: shown.as_ref().and_then(|s| s.position),
                 clicks: shown.as_ref().map(|s| s.clicks),
                 impressions: shown.as_ref().map(|s| s.impressions),
+                search_volume: row.search_volume,
+                competition: row.competition,
+                cpc: row.cpc,
             }
         })
         .collect())
