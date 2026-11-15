@@ -132,7 +132,7 @@ export type SuggestionDetail = {
 
 /* ---- Metrics, integrations, keywords, checks, search, backlinks, AI visibility ---- */
 
-export type EngineId = "claude" | "chatgpt" | "perplexity" | "gemini";
+export type EngineId = "claude" | "chatgpt" | "grok" | "perplexity" | "gemini";
 
 export type Integrations = {
 	secret_key_set: boolean;
@@ -176,6 +176,22 @@ export type Metrics = {
 		synced_at: string | null;
 		reason: string | null;
 	};
+	rankings: {
+		tracked: number;
+		in_top_3: number | null;
+		in_top_10: number | null;
+		average_position: number | null;
+		checked_at: string | null;
+		reason: string | null;
+	};
+	ai_overviews: {
+		tracked: number;
+		present: number | null;
+		cited: number | null;
+		checked_at: string | null;
+		reason: string | null;
+	};
+	speed: { performance: number | null; checked_at: string | null; reason: string | null };
 };
 
 export type LandingSource = "set" | "search_console" | "best_match" | "home";
@@ -189,6 +205,10 @@ export type Keyword = {
 	position: number | null;
 	clicks: number | null;
 	impressions: number | null;
+	/** From DataForSEO. Null until volumes have been fetched. */
+	search_volume?: number | null;
+	competition?: string | null;
+	cpc?: number | null;
 };
 
 export type CheckStatus = "passed" | "failed" | "not_run";
@@ -268,3 +288,109 @@ export type AiAnswerDetail = AiAnswer & {
 	notes: string[];
 };
 export type AiDomain = { domain: string; citations: number; answers: number; is_you: boolean; is_competitor: boolean };
+
+/* ---- Settings, usage, rankings, keyword ideas and page speed ---- */
+
+export type ProviderId = "claude" | "chatgpt" | "grok" | "gemini" | "perplexity";
+export type SettingSource = "workspace" | "environment" | "none";
+export type TestStatus = "ok" | "error" | "unchecked";
+
+export type ProviderOut = {
+	provider: ProviderId;
+	key_set: boolean;
+	source: SettingSource;
+	model: string;
+	default_model: string;
+	status: TestStatus;
+	error: string | null;
+	checked_at: string | null;
+};
+
+export type Settings = {
+	providers: ProviderOut[];
+	google: { client_id_set: boolean; client_secret_set: boolean; source: SettingSource };
+	dataforseo: {
+		login_set: boolean;
+		password_set: boolean;
+		source: SettingSource;
+		status: TestStatus;
+		error: string | null;
+		balance: number | null;
+		checked_at: string | null;
+	};
+	pagespeed: { key_set: boolean; source: SettingSource };
+	crawler: { contact: string | null; contact_source: SettingSource };
+	secret_key_ready: boolean;
+};
+
+export type Choice = { code: string; name: string };
+export type Device = "desktop" | "mobile";
+export type RankingFrequency = "daily" | "weekly";
+
+export type SiteSettings = {
+	display_name: string;
+	page_cap: number;
+	country: string;
+	language: string;
+	device: Device;
+	track_rankings: boolean;
+	ranking_frequency: RankingFrequency;
+	countries: Choice[];
+	languages: Choice[];
+};
+
+export type SiteSettingsInput = Omit<SiteSettings, "countries" | "languages">;
+
+export type UsageRow = {
+	source: string;
+	kind: string;
+	calls: number;
+	estimated_cost_usd: number | null;
+	day: string;
+};
+
+export type AiOverviewStatus = "cited" | "present" | "absent" | "unknown";
+
+export type RankingResult = { position: number; domain: string; url: string; title: string };
+
+export type RankingKeyword = {
+	keyword_id: string;
+	keyword: string;
+	position: number | null;
+	previous: number | null;
+	url: string | null;
+	ai_overview: AiOverviewStatus;
+	top: RankingResult[];
+	history: { at: string; position: number | null }[];
+};
+
+export type Rankings = {
+	location: { country: string; language: string; device: Device };
+	checked_at: string | null;
+	keywords: RankingKeyword[];
+};
+
+export type AiOverviewRow = {
+	keyword_id: string;
+	keyword: string;
+	status: AiOverviewStatus;
+	cited_domains: string[];
+	your_urls: string[];
+	checked_at: string | null;
+};
+
+export type KeywordIdea = { keyword: string; search_volume: number | null; competition: string | null; cpc: number | null };
+
+export type SpeedPage = {
+	url: string;
+	strategy: "mobile";
+	performance: number | null;
+	lcp_ms: number | null;
+	cls: number | null;
+	inp_ms: number | null;
+	tbt_ms: number | null;
+	field_data: boolean;
+	error: string | null;
+};
+
+export type SpeedReport = { checked_at: string | null; pages: SpeedPage[] };

@@ -6,14 +6,24 @@ import type {
 	CheckRow,
 	Crawl,
 	Finding,
+	AiOverviewRow,
 	Integrations,
 	Keyword,
+	KeywordIdea,
 	Metrics,
 	PageDetail,
 	PageFacts,
 	PageSummary,
+	ProviderId,
+	ProviderOut,
+	RankingKeyword,
+	Rankings,
+	Settings,
 	Site,
+	SiteSettings,
 	SiteSummary,
+	SpeedPage,
+	SpeedReport,
 	SuggestionDetail,
 	SuggestionItem,
 	SuggestionOut,
@@ -199,6 +209,9 @@ export function metrics(over: Partial<Metrics> = {}): Metrics {
 			reason: null,
 		},
 		backlinks: { total: 530, linked_pages: 12, top_pages: [], source: "bing", synced_at: "2026-11-12T10:00:00Z", reason: null },
+		rankings: { tracked: 4, in_top_3: 1, in_top_10: 3, average_position: 8.5, checked_at: "2026-11-14T08:00:00Z", reason: null },
+		ai_overviews: { tracked: 4, present: 2, cited: 1, checked_at: "2026-11-14T08:00:00Z", reason: null },
+		speed: { performance: 64, checked_at: "2026-11-14T09:00:00Z", reason: null },
 		...over,
 	};
 }
@@ -236,6 +249,9 @@ export function emptyMetrics(): Metrics {
 			synced_at: null,
 			reason: "Connect Bing Webmaster Tools to see backlinks.",
 		},
+		rankings: { tracked: 0, in_top_3: null, in_top_10: null, average_position: null, checked_at: null, reason: "Add search data in Settings to track rankings." },
+		ai_overviews: { tracked: 0, present: null, cited: null, checked_at: null, reason: "Add search data in Settings to see AI Overviews." },
+		speed: { performance: null, checked_at: null, reason: "Page speed has not been checked yet." },
 	});
 }
 
@@ -260,6 +276,7 @@ export function integrations(over: Partial<Integrations> = {}): Integrations {
 		engines: [
 			{ engine: "claude", configured: true, model: "claude-sonnet-5-5" },
 			{ engine: "chatgpt", configured: false, model: "gpt-5" },
+			{ engine: "grok", configured: false, model: "grok-4" },
 			{ engine: "perplexity", configured: false, model: "sonar" },
 			{ engine: "gemini", configured: true, model: "gemini-3-pro" },
 		],
@@ -320,4 +337,130 @@ export function checkRow(over: Partial<CheckRow> = {}): CheckRow {
 		reason: null,
 		...over,
 	};
+}
+
+export function providerOut(provider: ProviderId = "claude", over: Partial<ProviderOut> = {}): ProviderOut {
+	return {
+		provider,
+		key_set: false,
+		source: "none",
+		model: `${provider}-default`,
+		default_model: `${provider}-default`,
+		status: "unchecked",
+		error: null,
+		checked_at: null,
+		...over,
+	};
+}
+
+/** Settings with nothing set up. */
+export function settings(over: Partial<Settings> = {}): Settings {
+	return {
+		providers: (["claude", "chatgpt", "grok", "gemini", "perplexity"] as const).map((id) => providerOut(id)),
+		google: { client_id_set: false, client_secret_set: false, source: "none" },
+		dataforseo: { login_set: false, password_set: false, source: "none", status: "unchecked", error: null, balance: null, checked_at: null },
+		pagespeed: { key_set: false, source: "none" },
+		crawler: { contact: null, contact_source: "none" },
+		secret_key_ready: true,
+		...over,
+	};
+}
+
+/** Settings with every source set up and working. */
+export function settingsReady(): Settings {
+	return settings({
+		providers: (["claude", "chatgpt", "grok", "gemini", "perplexity"] as const).map((id) =>
+			providerOut(id, { key_set: true, source: "workspace", status: "ok", checked_at: "2026-11-14T10:00:00Z" }),
+		),
+		google: { client_id_set: true, client_secret_set: true, source: "workspace" },
+		dataforseo: { login_set: true, password_set: true, source: "workspace", status: "ok", error: null, balance: 41.5, checked_at: "2026-11-14T10:00:00Z" },
+		pagespeed: { key_set: true, source: "workspace" },
+		crawler: { contact: "you@example.com", contact_source: "workspace" },
+	});
+}
+
+export function siteSettings(over: Partial<SiteSettings> = {}): SiteSettings {
+	return {
+		display_name: "example.com",
+		page_cap: 200,
+		country: "US",
+		language: "en",
+		device: "desktop",
+		track_rankings: false,
+		ranking_frequency: "weekly",
+		countries: [
+			{ code: "US", name: "United States" },
+			{ code: "GB", name: "United Kingdom" },
+		],
+		languages: [
+			{ code: "en", name: "English" },
+			{ code: "de", name: "German" },
+		],
+		...over,
+	};
+}
+
+export function rankingKeyword(over: Partial<RankingKeyword> = {}): RankingKeyword {
+	return {
+		keyword_id: "k1",
+		keyword: "road maps",
+		position: 4,
+		previous: 7,
+		url: "https://example.com/maps",
+		ai_overview: "absent",
+		top: [
+			{ position: 1, domain: "maps.example.org", url: "https://maps.example.org/", title: "The best road maps" },
+			{ position: 4, domain: "example.com", url: "https://example.com/maps", title: "Road maps from Example" },
+		],
+		history: [
+			{ at: "2026-11-01T08:00:00Z", position: 9 },
+			{ at: "2026-11-08T08:00:00Z", position: 7 },
+			{ at: "2026-11-14T08:00:00Z", position: 4 },
+		],
+		...over,
+	};
+}
+
+export function rankings(over: Partial<Rankings> = {}): Rankings {
+	return {
+		location: { country: "US", language: "en", device: "desktop" },
+		checked_at: "2026-11-14T08:00:00Z",
+		keywords: [rankingKeyword()],
+		...over,
+	};
+}
+
+export function aiOverviewRow(over: Partial<AiOverviewRow> = {}): AiOverviewRow {
+	return {
+		keyword_id: "k1",
+		keyword: "road maps",
+		status: "cited",
+		cited_domains: ["example.com", "maps.example.org"],
+		your_urls: ["https://example.com/maps"],
+		checked_at: "2026-11-14T08:00:00Z",
+		...over,
+	};
+}
+
+export function idea(over: Partial<KeywordIdea> = {}): KeywordIdea {
+	return { keyword: "printed city maps", search_volume: 1900, competition: "LOW", cpc: 0.8, ...over };
+}
+
+export function speedPage(over: Partial<SpeedPage> = {}): SpeedPage {
+	return {
+		url: "https://example.com/",
+		strategy: "mobile",
+		performance: 64,
+		lcp_ms: 3200,
+		cls: 0.12,
+		inp_ms: 240,
+		tbt_ms: 410,
+		field_data: true,
+		error: null,
+		...over,
+	};
+}
+
+export function speedReport(over: Partial<SpeedReport> = {}): SpeedReport {
+	return { checked_at: "2026-11-14T09:00:00Z", pages: [speedPage()], ...over };
 }

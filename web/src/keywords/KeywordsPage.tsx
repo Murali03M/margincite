@@ -3,11 +3,13 @@ import { errorMessage } from "../api/client";
 import { useKeywords } from "../api/hooks";
 import type { Keyword, LandingSource } from "../api/types";
 import { CrawledLink } from "../ui/CrawledLink";
-import { formatNumber } from "../ui/format";
+import { formatMoney, formatNumber, titleCase } from "../ui/format";
 import { Empty, ErrorState, Loading } from "../ui/States";
 import { Table, type Column } from "../ui/Table";
 import { KeywordActions } from "./KeywordActions";
+import { IdeasPanel } from "./IdeasPanel";
 import { KeywordForm } from "./KeywordForm";
+import { RefreshVolumes } from "./RefreshVolumes";
 
 const SOURCE_WORDS: Record<LandingSource, string> = {
 	set: "Chosen by you",
@@ -31,6 +33,9 @@ function columnsFor(siteId: string): Column<Keyword>[] {
 		{ header: "Position", numeric: true, cell: (row) => (row.position === null ? NONE : row.position.toFixed(1)) },
 		{ header: "Clicks", numeric: true, cell: (row) => number(row.clicks) },
 		{ header: "Impressions", numeric: true, cell: (row) => number(row.impressions) },
+		{ header: "Searches a month (estimate)", numeric: true, cell: (row) => number(row.search_volume ?? null) },
+		{ header: "Competition", cell: (row) => (row.competition ? titleCase(row.competition) : NONE) },
+		{ header: "Cost per click (estimate)", numeric: true, cell: (row) => (row.cpc === null || row.cpc === undefined ? NONE : formatMoney(row.cpc)) },
 		{ header: "Actions", cell: (row) => <KeywordActions siteId={siteId} keyword={row} /> },
 	];
 }
@@ -42,9 +47,12 @@ export function KeywordsPage() {
 
 	return (
 		<div className="grid gap-6">
-			<div>
-				<h2 className="text-xl font-bold text-slate-900">Keywords</h2>
-				<p className="mt-0.5 text-xs text-slate-500">The searches you want to be found for. Up to 50. The next crawl checks them.</p>
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h2 className="text-xl font-bold text-slate-900">Keywords</h2>
+					<p className="mt-0.5 text-xs text-slate-500">The searches you want to be found for. Up to 50. The next crawl checks them.</p>
+				</div>
+				<RefreshVolumes siteId={id} />
 			</div>
 			<KeywordForm siteId={id} />
 			{keywords.isPending && <Loading label="Loading the keywords…" />}
@@ -64,9 +72,19 @@ export function KeywordsPage() {
 							.
 						</p>
 					)}
+					{keywords.data.every((row) => row.search_volume == null) && (
+						<p className="text-xs leading-relaxed text-slate-500">
+							Search volume, competition and cost per click come from DataForSEO. Add it in{" "}
+							<Link to="/settings" className="font-semibold text-indigo-600">
+								Settings
+							</Link>
+							, then press Refresh volumes. These are estimates.
+						</p>
+					)}
 					<Table caption="Target keywords" columns={columnsFor(id)} rows={keywords.data} rowKey={(row) => row.id} />
 				</div>
 			)}
+			<IdeasPanel siteId={id} keywords={keywords.data ?? []} />
 		</div>
 	);
 }

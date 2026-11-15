@@ -14,3 +14,13 @@ export function formatNumber(value: number): string {
 export function formatPercent(value: number): string {
 	return `${formatNumber(value)}%`;
 }
+
+/** A cost in US dollars with cents: 0.8 becomes "$0.80". */
+export function formatMoney(value: number): string {
+	return `$${value.toFixed(2)}`;
+}
+
+/** "LOW" becomes "Low". */
+export function titleCase(value: string): string {
+	return value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
+}

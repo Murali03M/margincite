@@ -11,7 +11,9 @@ import { ConnectionsPage } from "./connections/ConnectionsPage";
 import { KeywordsPage } from "./keywords/KeywordsPage";
 import { PageDetail } from "./pages/PageDetail";
 import { PagesPage } from "./pages/PagesPage";
+import { RankingsPage } from "./rankings/RankingsPage";
 import { SearchPage } from "./search/SearchPage";
+import { SettingsPage as AppSettingsPage } from "./settings/SettingsPage";
 import { SettingsPage } from "./sites/SettingsPage";
 import { SuggestionPage } from "./suggestions/SuggestionPage";
 import { SuggestionsPage } from "./suggestions/SuggestionsPage";
@@ -32,6 +34,7 @@ export function App() {
 						<Route path="suggestions" element={<SuggestionsPage />} />
 						<Route path="checks" element={<ChecksPage />} />
 						<Route path="keywords" element={<KeywordsPage />} />
+						<Route path="rankings" element={<RankingsPage />} />
 						<Route path="search" element={<SearchPage />} />
 						<Route path="backlinks" element={<BacklinksPage />} />
 						<Route path="connections" element={<ConnectionsPage />} />
@@ -40,6 +43,7 @@ export function App() {
 						<Route path="pages" element={<PagesPage />} />
 						<Route path="settings" element={<SettingsPage />} />
 					</Route>
+					<Route path="/settings" element={<AppSettingsPage />} />
 					<Route path="/suggestions/:id" element={<SuggestionPage />} />
 					<Route path="/pages/:id" element={<PageDetail />} />
 					<Route path="*" element={<NotFound />} />

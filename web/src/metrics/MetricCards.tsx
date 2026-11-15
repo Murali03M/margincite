@@ -42,7 +42,7 @@ function TileView({ tile }: { tile: Tile }) {
 }
 
 /**
- * The project card: seven numbers for one site. Each says where it comes from; a number that
+ * The project card: nine numbers for one site. Each says where it comes from; a number that
  * cannot be shown says n/a, why, and where to fix it.
  */
 export function MetricCards({ siteId, label = "Project card" }: { siteId: string; label?: string }) {
@@ -60,7 +60,7 @@ export function MetricCards({ siteId, label = "Project card" }: { siteId: string
 		);
 	}
 	return (
-		<ul aria-label={label} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+		<ul aria-label={label} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
 			{buildTiles(siteId, metrics.data).map((tile) => (
 				<TileView key={tile.label} tile={tile} />
 			))}

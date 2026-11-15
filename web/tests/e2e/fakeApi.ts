@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 import { envelope, failure } from "./envelope";
+import { makeSettingsRoutes } from "./fakeSettings";
 import { makeSiteRoutes } from "./fakeSite";
 
 export const TOKEN = "dev-token";
@@ -69,6 +70,7 @@ const PAGE = {
 export async function fakeApi(page: Page): Promise<FakeApi> {
 	const state: FakeApi = { down: false, expired: false, siteAdded: false };
 	const siteRoutes = makeSiteRoutes();
+	const settingsRoutes = makeSettingsRoutes();
 	let polls = 0;
 	let items: Item[] = [
 		{ target: LONG, status: "open" },
@@ -170,7 +172,8 @@ export async function fakeApi(page: Page): Promise<FakeApi> {
 		if (path === "/pages/p1/findings") {
 			return route.fulfill(envelope([{ check_id: "title_missing", category: "technical", severity: 3, title: "This page has no title", evidence: { title_length: 0 } }]));
 		}
-		const more = siteRoutes(path, method, request.postData() ? (request.postDataJSON() as Record<string, unknown>) : {});
+		const body = request.postData() ? (request.postDataJSON() as Record<string, unknown>) : {};
+		const more = settingsRoutes(path, method, body) ?? siteRoutes(path, method, body);
 		if (more) return route.fulfill(more);
 		return route.fulfill(failure(404, "Not found."));
 	}

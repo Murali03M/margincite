@@ -66,6 +66,7 @@ test("the tabs lead to every section of the site", async () => {
 		"Suggestions",
 		"Checks",
 		"Keywords",
+		"Rankings",
 		"AI Visibility",
 		"Search",
 		"Backlinks",
@@ -79,6 +80,7 @@ test("the tabs lead to every section of the site", async () => {
 		Suggestions: "suggestions",
 		Checks: "checks",
 		Keywords: "keywords",
+		Rankings: "rankings",
 		"AI Visibility": "ai",
 		Search: "search",
 		Backlinks: "backlinks",
@@ -107,7 +109,7 @@ test("the overview opens with the project card", async () => {
 	mockSite();
 	renderApp("/sites/s1");
 	const card = await screen.findByRole("list", { name: "Project card" });
-	expect(within(card).getAllByRole("listitem")).toHaveLength(7);
+	expect(within(card).getAllByRole("listitem")).toHaveLength(9);
 });
 
 test("a_site_still_crawling_shows_progress_and_no_score", async () => {

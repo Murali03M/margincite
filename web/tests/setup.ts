@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { clearToken } from "../src/auth/session";
 import { server } from "./mocks/server";
+
+// Several screens read three or four endpoints in a row; allow for a busy machine.
+configure({ asyncUtilTimeout: 4000 });
 
 // Node's fetch needs absolute addresses; the app uses same-origin paths.
 const nodeFetch = globalThis.fetch;

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { metrics } from "./fixtures";
+import { keyword, metrics, settingsReady, siteSettings, speedReport } from "./fixtures";
 
 export const GOOD_TOKEN = "good-token";
 
@@ -26,4 +26,10 @@ export const defaultHandlers = [
 	),
 	// Every site page and card reads the metrics; a test that cares overrides this.
 	http.get("/api/v1/sites/:id/metrics", () => ok(metrics())),
+	// The sites list reads these for its first-run guide, and the checks and AI tabs for their panels.
+	http.get("/api/v1/settings", () => ok(settingsReady())),
+	http.get("/api/v1/sites/:id/keywords", () => ok([keyword()])),
+	http.get("/api/v1/sites/:id/settings", () => ok(siteSettings())),
+	http.get("/api/v1/sites/:id/speed", () => ok(speedReport())),
+	http.get("/api/v1/sites/:id/ai-overviews", () => ok([])),
 ];

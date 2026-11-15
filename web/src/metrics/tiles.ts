@@ -29,7 +29,7 @@ export function describeChange(current: number, previous: number | null, since: 
 const GSC_SOURCE = "From Google Search Console, last 28 days";
 const PREVIOUS_28 = "vs the previous 28 days";
 
-/** The seven tiles of the project card, in order. */
+/** The nine tiles of the project card, in order. */
 export function buildTiles(siteId: string, m: Metrics): Tile[] {
 	const base = `/sites/${siteId}`;
 	const ai = { to: `${base}/ai`, label: "Open AI Visibility" };
@@ -44,7 +44,8 @@ export function buildTiles(siteId: string, m: Metrics): Tile[] {
 		...t,
 	});
 
-	const { ai_visibility: av, site_health: health, visibility: vis, organic, backlinks } = m;
+	const { ai_visibility: av, site_health: health, visibility: vis, organic, backlinks, rankings, speed } = m;
+	const fromRankings = rankings.in_top_10 !== null;
 
 	return [
 		tile({
@@ -72,12 +73,32 @@ export function buildTiles(siteId: string, m: Metrics): Tile[] {
 			reason: health.reason,
 		}),
 		tile({
+			label: "Page speed",
+			value: speed.performance === null ? null : String(speed.performance),
+			caption: "Mobile score from Google PageSpeed (an estimate)",
+			source: "From Google PageSpeed Insights: a simulated mobile test of your home page and a few busy pages. Treat it as an estimate.",
+			reason: speed.reason,
+			fix: speed.performance === null ? { to: `${base}/checks`, label: "Open Checks" } : null,
+		}),
+		tile({
 			label: "Visibility",
 			value: vis.percent === null ? null : formatPercent(vis.percent),
 			caption: `${formatNumber(vis.in_top_10 ?? 0)} of ${formatNumber(vis.keywords)} keywords in the top 10`,
-			source: `${GSC_SOURCE}: the share of your target keywords with an average position of 10 or better.`,
+			source: fromRankings
+				? "From your rankings: the share of your tracked keywords that are in the top 10 of Google."
+				: `${GSC_SOURCE}: the share of your target keywords with an average position of 10 or better.`,
 			reason: vis.reason,
 			fix: vis.percent === null ? (vis.keywords === 0 ? keywords : connections) : null,
+		}),
+		tile({
+			label: "Rankings",
+			value: rankings.in_top_10 === null ? null : formatNumber(rankings.in_top_10),
+			caption: `of ${formatNumber(rankings.tracked)} keywords in the top 10`,
+			source: `From the latest rankings check: where your site appears in Google for each tracked keyword${
+				rankings.in_top_3 === null ? "" : `, ${formatNumber(rankings.in_top_3)} in the top 3`
+			}${rankings.average_position === null ? "" : `, average position ${formatNumber(rankings.average_position)}`}.`,
+			reason: rankings.reason,
+			fix: rankings.in_top_10 === null ? { to: `${base}/rankings`, label: "Open Rankings" } : null,
 		}),
 		tile({
 			label: "Organic Traffic",

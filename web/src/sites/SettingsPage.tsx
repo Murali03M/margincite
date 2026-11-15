@@ -6,9 +6,10 @@ import { useDeleteSite, useSite } from "../api/hooks";
 import { Button } from "../ui/Button";
 import { Field } from "../ui/Field";
 import { ErrorState, Loading } from "../ui/States";
+import { SiteOptionsForm } from "./SiteOptionsForm";
 
-/** Settings of one site: for now, deleting it. The button wakes only when the host is typed exactly. */
-export function SettingsPage() {
+/** Deleting a site. The button wakes only when the host is typed exactly. */
+function DeleteSite() {
 	const { id = "" } = useParams();
 	const navigate = useNavigate();
 	const site = useSite(id);
@@ -31,8 +32,7 @@ export function SettingsPage() {
 	}
 
 	return (
-		<div className="mx-auto grid max-w-xl gap-6">
-			<div className="rounded-2xl border border-rose-200 bg-white p-6 shadow-xs grid gap-4">
+		<div className="rounded-2xl border border-rose-200 bg-white p-6 shadow-xs grid gap-4">
 				<div className="flex items-center gap-2.5 border-b border-rose-100 pb-3">
 					<div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600">
 						<svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5" aria-hidden>
@@ -74,7 +74,17 @@ export function SettingsPage() {
 						</p>
 					)}
 				</form>
-			</div>
+		</div>
+	);
+}
+
+/** Settings of one site: its options, and deleting it. */
+export function SettingsPage() {
+	const { id = "" } = useParams();
+	return (
+		<div className="mx-auto grid max-w-3xl gap-6">
+			<SiteOptionsForm siteId={id} />
+			<DeleteSite />
 		</div>
 	);
 }

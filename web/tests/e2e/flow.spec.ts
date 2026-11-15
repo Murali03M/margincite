@@ -110,6 +110,8 @@ const NEW_SCREENS = [
 	"/sites/s1/search",
 	"/sites/s1/backlinks",
 	"/sites/s1/connections",
+	"/settings",
+	"/sites/s1/rankings",
 ];
 const OVERFLOW_SCREENS = [...SCREENS.map(([path]) => path), ...NEW_SCREENS, "/sites/s1/settings", "/sites/new"];
 
@@ -205,4 +207,52 @@ test("the tab row scrolls sideways inside itself on a phone and the page does no
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 	await tabs.getByRole("link", { name: "Settings" }).scrollIntoViewIfNeeded();
 	expect(await tabs.evaluate((el) => el.scrollLeft > 0)).toBe(true);
+});
+
+test("settings_then_a_keyword_then_rankings", async ({ page }) => {
+	const api = await fakeApi(page);
+	api.siteAdded = true;
+	await startSignedIn(page);
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto("/");
+
+	await expect(page.getByRole("region", { name: "Get set up" })).toBeVisible();
+	await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Settings" }).click();
+	await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+
+	const contact = page.getByRole("region", { name: "Crawler" });
+	await contact.getByLabel("Contact address").fill("you@example.com");
+	await contact.getByRole("button", { name: "Save contact" }).click();
+	await expect(contact.getByText("Saved", { exact: true })).toBeVisible();
+
+	const key = "canary-not-a-real-key";
+	const claude = page.getByRole("region", { name: "Claude" });
+	await claude.getByLabel("Claude API key").fill(key);
+	await claude.getByRole("button", { name: "Save Claude" }).click();
+	await expect(claude.getByText("Working")).toBeVisible();
+	await expect(claude.getByLabel("Claude API key")).toHaveValue("");
+	await expect(page.locator("body")).not.toContainText(key);
+	expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain(key);
+	expect(page.url()).not.toContain(key);
+
+	const data = page.getByRole("region", { name: "Search data (DataForSEO)" });
+	await data.getByLabel("DataForSEO login").fill("you@example.com");
+	await data.getByLabel("DataForSEO password").fill("canary-not-a-real-password");
+	await data.getByRole("button", { name: "Save DataForSEO" }).click();
+	await expect(data.getByText(/Balance/)).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+	await page.goto("/sites/s1/keywords");
+	await page.getByLabel("Keyword", { exact: true }).fill("road maps");
+	await page.getByRole("button", { name: "Add keyword" }).click();
+	await expect(page.getByRole("table", { name: "Target keywords" }).getByText("road maps")).toBeVisible();
+
+	await page.getByRole("navigation", { name: "Site sections" }).getByRole("link", { name: "Rankings" }).click();
+	const table = page.getByRole("table", { name: "Keyword rankings" });
+	await expect(table.getByText("road maps")).toBeVisible();
+	await expect(table).toContainText("Up 2 places");
+	await page.getByRole("button", { name: "Show top 10 for road maps" }).click();
+	await expect(page.getByRole("table", { name: "Top 10 results for road maps" })).toBeVisible();
+	await expect(page.getByRole("img", { name: /position history for road maps/i })).toBeVisible();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

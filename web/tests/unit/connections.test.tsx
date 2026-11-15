@@ -69,14 +69,13 @@ const bing = () => screen.getByRole("region", { name: "Bing Webmaster Tools" });
 
 beforeEach(() => vi.mocked(goTo).mockClear());
 
-test("a missing secret key or Google credentials is named exactly", async () => {
+test("a missing secret key is named exactly and missing Google credentials point to Settings", async () => {
 	mockConnections({ server: integrations({ secret_key_set: false, google: { configured: false } }) });
 	renderApp("/sites/s1/connections");
 	await screen.findByRole("region", { name: "Google Search Console" });
 	expect(await within(google()).findByText("MARGINCITE_SECRET_KEY")).toBeInTheDocument();
-	expect(within(google()).getByText("GOOGLE_CLIENT_ID")).toBeInTheDocument();
-	expect(within(google()).getByText("GOOGLE_CLIENT_SECRET")).toBeInTheDocument();
-	expect(within(google()).getAllByText(/backend\/\.env/).length).toBeGreaterThan(0);
+	expect(within(google()).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
+	expect(within(google()).queryByText("GOOGLE_CLIENT_ID")).toBeNull();
 	expect(within(google()).getByRole("button", { name: "Connect Google Search Console" })).toBeDisabled();
 	expect(within(bing()).getByText("MARGINCITE_SECRET_KEY")).toBeInTheDocument();
 	expect(await within(bing()).findByRole("button", { name: "Save" })).toBeDisabled();
@@ -269,7 +268,7 @@ test("Bing: a key Bing no longer accepts shows its message", async () => {
 	expect(await screen.findByText("Bing no longer accepts this API key.")).toBeInTheDocument();
 });
 
-test("AI engines are listed as set up or not, with the variable to set", async () => {
+test("AI engines are listed as set up or not, with a link to Settings", async () => {
 	mockConnections();
 	renderApp("/sites/s1/connections");
 	const list = await screen.findByRole("list", { name: "AI engines" });
@@ -278,9 +277,10 @@ test("AI engines are listed as set up or not, with the variable to set", async (
 	expect(claude).toHaveTextContent("claude-sonnet-5-5");
 	const chatgpt = within(list).getByText("ChatGPT").closest("li") as HTMLElement;
 	expect(chatgpt).toHaveTextContent("Not set up");
-	expect(within(chatgpt).getByText("OPENAI_API_KEY")).toBeInTheDocument();
-	expect(within(list).getByText("PERPLEXITY_API_KEY")).toBeInTheDocument();
-	expect(within(list).queryByText("GEMINI_API_KEY")).toBeNull();
+	expect(chatgpt).toHaveTextContent("Add a key in Settings");
+	expect(within(list).getByText("Grok").closest("li")).toHaveTextContent("Not set up");
+	expect(within(list).getByText("Gemini").closest("li")).toHaveTextContent("Set up");
+	expect(within(list.closest("section") as HTMLElement).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
 });
 
 test("each panel has its own error and retry", async () => {

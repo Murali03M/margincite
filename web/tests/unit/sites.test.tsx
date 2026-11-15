@@ -39,14 +39,14 @@ test("the_sites_list_shows_a_project_card_for_each_site", async () => {
 	expect(await within(first).findByText("7 open suggestions")).toBeInTheDocument();
 	expect(within(first).getByText("Finished")).toBeInTheDocument();
 	const card = await within(first).findByRole("list", { name: "Project card, example.com" });
-	expect(within(card).getAllByRole("listitem")).toHaveLength(7);
+	expect(within(card).getAllByRole("listitem")).toHaveLength(9);
 	expect(within(card).getByText("72")).toBeInTheDocument();
 
 	const second = screen.getByRole("link", { name: "shop.test" }).closest("article") as HTMLElement;
 	expect(await within(second).findByText("0 open suggestions")).toBeInTheDocument();
 	expect(within(second).getByText("Not crawled yet")).toBeInTheDocument();
 	const empty = await within(second).findByRole("list", { name: "Project card, shop.test" });
-	expect(within(empty).getAllByText("n/a")).toHaveLength(7);
+	expect(within(empty).getAllByText("n/a")).toHaveLength(9);
 });
 
 test("an_empty_account_is_invited_to_add_a_site", async () => {

@@ -1,9 +1,10 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useIntegrations } from "../api/hooks";
 import { Panel } from "../ui/Panel";
 import { AiResults } from "./AiResults";
 import { AiRunPanel } from "./AiRunPanel";
 import { AiSettingsPanel } from "./AiSettingsPanel";
+import { OverviewsSection } from "./OverviewsSection";
 import { PromptsPanel } from "./PromptsPanel";
 import { ENGINES } from "./engines";
 
@@ -18,7 +19,11 @@ function EnginesOff() {
 			<ul aria-label="Engines not set up" className="grid gap-1 text-xs text-slate-600">
 				{off.map((engine) => (
 					<li key={engine.id}>
-						<span className="font-semibold">{engine.name}</span>: set <code className="font-semibold">{engine.variable}</code> in <code>backend/.env</code>.
+						<span className="font-semibold">{engine.name}</span>: add a key in{" "}
+						<Link to="/settings" className="font-semibold text-indigo-600">
+							Settings
+						</Link>
+						.
 					</li>
 				))}
 			</ul>
@@ -42,6 +47,7 @@ export function AiPage() {
 			<Panel title="Latest results">
 				<AiResults siteId={id} />
 			</Panel>
+			<OverviewsSection siteId={id} />
 			<div className="grid gap-6 lg:grid-cols-2 lg:items-start">
 				<PromptsPanel siteId={id} />
 				<AiSettingsPanel siteId={id} />

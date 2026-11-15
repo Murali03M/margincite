@@ -7,6 +7,7 @@ import { Empty, ErrorState, Loading } from "../ui/States";
 import { useGoogleReturn } from "../connections/returnNotice";
 import { MetricCards } from "../metrics/MetricCards";
 import { crawlWord } from "./crawlText";
+import { FirstRun } from "./FirstRun";
 
 /** The site's name, last crawl and open suggestions, from its summary. */
 function CardFacts({ siteId }: { siteId: string }) {
@@ -55,6 +56,7 @@ export function SitesPage() {
 		return (
 			<div className="grid gap-6">
 				{notice}
+				<FirstRun sites={sites.data} />
 				<Empty title="Add your first site" action={<ButtonLink to="/sites/new">Add a site</ButtonLink>}>
 					Margincite reads your site, then lists what to fix, in order. Add the address of your website to start
 					the first crawl.
@@ -66,6 +68,7 @@ export function SitesPage() {
 	return (
 		<div className="grid gap-6">
 			{notice}
+			<FirstRun sites={sites.data} />
 			<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 				<div>
 					<h1 className="text-2xl font-bold tracking-tight text-slate-900">Your sites</h1>

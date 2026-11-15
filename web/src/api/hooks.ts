@@ -276,10 +276,11 @@ function refreshNumbers(client: ReturnType<typeof useQueryClient>, siteId: strin
 
 /* ---- Keywords ---- */
 
-export function useKeywords(siteId: string) {
+export function useKeywords(siteId: string, enabled = true) {
 	return useQuery({
 		queryKey: keys.keywords(siteId),
 		queryFn: async () => (await api<Keyword[]>(`/sites/${siteId}/keywords`)).data,
+		enabled,
 	});
 }
 

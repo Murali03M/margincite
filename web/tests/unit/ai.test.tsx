@@ -114,12 +114,13 @@ test("top cited domains mark you and your competitors", async () => {
 	expect(within(table).getByText("wikipedia.org").closest("tr")).not.toHaveTextContent(/You|Competitor/);
 });
 
-test("engines without a key are listed as not set up with the variable", async () => {
+test("engines without a key are listed as not set up with a link to Settings", async () => {
 	mockAi();
 	renderApp("/sites/s1/ai");
 	const list = await screen.findByRole("list", { name: "Engines not set up" });
-	expect(within(list).getByText("ChatGPT").closest("li")).toHaveTextContent("OPENAI_API_KEY");
-	expect(within(list).getByText("Perplexity").closest("li")).toHaveTextContent("PERPLEXITY_API_KEY");
+	expect(within(list).getByText("ChatGPT").closest("li")).toHaveTextContent("add a key in Settings");
+	expect(within(list).getByText("Grok").closest("li")).toHaveTextContent("add a key in Settings");
+	expect(within(list).getAllByRole("link", { name: "Settings" })[0]).toHaveAttribute("href", "/settings");
 	expect(within(list).queryByText("Claude")).toBeNull();
 });
 

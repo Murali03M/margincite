@@ -5,6 +5,7 @@ import type { Category, CheckRow, CheckStatus } from "../api/types";
 import { categoryLabel } from "../ui/labels";
 import { Empty, ErrorState, Loading } from "../ui/States";
 import { StatusTag, type Tone } from "../ui/StatusTag";
+import { SpeedPanel } from "../speed/SpeedPanel";
 
 const CATEGORY_ORDER: Category[] = ["technical", "ai_readiness", "content"];
 
@@ -49,8 +50,7 @@ function CheckItem({ check, siteId, suggestionId }: { check: CheckRow; siteId: s
 	);
 }
 
-/** Every check, grouped by category: passed, failed (linking to its suggestion) and not run (with why). */
-export function ChecksPage() {
+function ChecksList() {
 	const { id = "" } = useParams();
 	const checks = useChecks(id);
 	const suggestions = useAllSuggestions(id);
@@ -88,6 +88,17 @@ export function ChecksPage() {
 					</section>
 				);
 			})}
+		</div>
+	);
+}
+
+/** Every check, grouped by category: passed, failed (linking to its suggestion) and not run (with why), then page speed. */
+export function ChecksPage() {
+	const { id = "" } = useParams();
+	return (
+		<div className="grid gap-6">
+			<ChecksList />
+			<SpeedPanel siteId={id} />
 		</div>
 	);
 }

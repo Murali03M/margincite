@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useDisconnectGoogle, useGoogle, useStartGoogle, useSyncGoogle } from "../api/hooks";
 import type { GoogleStatus, Integrations } from "../api/types";
@@ -104,10 +105,6 @@ export function GooglePanel({ siteId, server }: { siteId: string; server: Integr
 			</div>
 		);
 
-	const missing = [
-		...(server.secret_key_set ? [] : [{ names: ["MARGINCITE_SECRET_KEY"], why: "It protects the stored Google token." }]),
-		...(server.google.configured ? [] : [{ names: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"], why: "They come from your Google Cloud OAuth client." }]),
-	];
 
 	return (
 		<Panel title="Google Search Console">
@@ -117,9 +114,16 @@ export function GooglePanel({ siteId, server }: { siteId: string; server: Integr
 				</StatusTag>
 				<p className="text-xs text-slate-500">Organic traffic, keywords and visibility, from Google.</p>
 			</div>
-			{missing.map((item) => (
-				<MissingSettings key={item.names.join()} names={item.names} why={item.why} />
-			))}
+			{!server.secret_key_set && <MissingSettings names={["MARGINCITE_SECRET_KEY"]} why="It protects the stored Google token." />}
+			{!server.google.configured && (
+				<p className="notice">
+					Google sign-in is not set up yet. Add your Google client id and secret in{" "}
+					<Link to="/settings" className="font-semibold text-indigo-600">
+						Settings
+					</Link>
+					, then come back to connect.
+				</p>
+			)}
 			{body}
 		</Panel>
 	);

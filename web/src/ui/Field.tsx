@@ -46,10 +46,11 @@ type SelectFieldProps = {
 	value: string;
 	onChange: (value: string) => void;
 	options: readonly { value: string; label: string }[];
+	disabled?: boolean;
 };
 
 /** A labelled choice from a short list. The label is always visible. */
-export function SelectField({ label, value, onChange, options }: SelectFieldProps) {
+export function SelectField({ label, value, onChange, options, disabled }: SelectFieldProps) {
 	const id = useId();
 	return (
 		<div className="flex flex-col gap-1.5">
@@ -61,6 +62,7 @@ export function SelectField({ label, value, onChange, options }: SelectFieldProp
 					id={id}
 					className="field h-9 w-full appearance-none rounded-lg border-slate-300 bg-white py-1.5 pl-3 pr-8 text-xs font-medium text-slate-700 shadow-2xs transition-[border-color,box-shadow] focus:border-indigo-600 focus:ring-3 focus:ring-indigo-500/15"
 					value={value}
+					disabled={disabled}
 					onChange={(event) => onChange(event.target.value)}
 				>
 					{options.map((option) => (

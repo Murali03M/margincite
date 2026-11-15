@@ -29,6 +29,9 @@ const METRICS = {
 		reason: null,
 	},
 	backlinks: { total: 530, linked_pages: 12, top_pages: [], source: "bing", synced_at: "2026-11-12T10:00:00Z", reason: null },
+	rankings: { tracked: 0, in_top_3: null, in_top_10: null, average_position: null, checked_at: null, reason: "Add search data in Settings to track rankings." },
+	ai_overviews: { tracked: 0, present: null, cited: null, checked_at: null, reason: "Add search data in Settings to see AI Overviews." },
+	speed: { performance: 64, checked_at: "2026-11-14T09:00:00Z", reason: null },
 };
 
 /**
@@ -82,6 +85,26 @@ export function makeSiteRoutes() {
 				visibility: { ...METRICS.visibility, keywords: keywords.length },
 			});
 		}
+		if (path === "/sites/s1/rankings" && get)
+			return envelope({
+				location: { country: "US", language: "en", device: "desktop" },
+				checked_at: "2026-11-14T08:00:00Z",
+				keywords: keywords.map((k, i) => ({
+					keyword_id: k.id,
+					keyword: k.keyword,
+					position: 4 + i,
+					previous: 6 + i,
+					url: LONG,
+					ai_overview: "absent",
+					top: [{ position: 1, domain: "maps.example.org", url: "https://maps.example.org/", title: "The best road maps" }],
+					history: [
+						{ at: "2026-11-01T08:00:00Z", position: 9 },
+						{ at: "2026-11-14T08:00:00Z", position: 4 + i },
+					],
+				})),
+			});
+		if (path === "/sites/s1/ai-overviews") return envelope([]);
+		if (path === "/sites/s1/speed" && get) return envelope({ checked_at: null, pages: [] });
 		if (path === "/sites/s1/checks") {
 			return envelope({
 				crawl_id: "c1",
