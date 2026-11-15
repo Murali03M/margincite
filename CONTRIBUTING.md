@@ -62,6 +62,14 @@ Backend tests need a local PostgreSQL. They create and remove their own temporar
 
 Types: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`. No attribution or co-author lines.
 
+## Licence
+
+Margincite is licensed under the GNU Affero General Public License, version 3 (see `LICENSE`). By contributing, you agree that your contribution is licensed under the same terms.
+
+In short: anyone may use, change and share Margincite, and anyone who runs a changed version as a service for others must make their changes available under the same licence.
+
+The landing page began from an MIT-licensed design, credited in `landing/NOTICE.md`. Keep that notice.
+
 ## Reporting a security problem
 
 See `SECURITY.md`. Please do not open a public issue for it.
