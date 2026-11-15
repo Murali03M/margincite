@@ -13,8 +13,9 @@ use uuid::Uuid;
 
 use super::answers::{self, NewAnswer};
 use super::detect;
-use super::engines::{Engine, EngineAnswer, EngineError, Engines};
+use super::engines::{Engine, EngineAnswer, EngineError, EngineFactory, Engines};
 use super::repo::{self, Prompt, Run, Settings};
+use crate::config::Config;
 use crate::crawl::clean::strip_nul;
 use crate::error::AppError;
 use crate::jobs::queue::{self, Job};
@@ -32,16 +33,21 @@ const WEEK_DAYS: i64 = 7;
 
 const ALL_FAILED: &str = "No engine could answer. Open the answers to see why.";
 const STOPPED: &str = "The check stopped because of an internal error. Try again.";
-const ENGINE_GONE: &str = "This engine is no longer set up on the server.";
+const ENGINE_GONE: &str = "This engine is no longer set up. Add its key in Settings.";
 
 pub struct AiRunJob {
     pool: PgPool,
-    engines: Arc<Engines>,
+    config: Arc<Config>,
+    engines: Arc<EngineFactory>,
 }
 
 impl AiRunJob {
-    pub fn new(pool: PgPool, engines: Arc<Engines>) -> Self {
-        Self { pool, engines }
+    pub fn new(pool: PgPool, config: Arc<Config>, engines: Arc<EngineFactory>) -> Self {
+        Self {
+            pool,
+            config,
+            engines,
+        }
     }
 }
 
@@ -86,7 +92,11 @@ impl JobHandler for AiRunJob {
                 None => return Ok(()),
             },
         };
-        execute(&self.pool, &self.engines, workspace_id, &run).await?;
+        let engines = self
+            .engines
+            .for_workspace(&self.pool, &self.config, workspace_id)
+            .await?;
+        execute(&self.pool, &engines, workspace_id, &run).await?;
         Ok(())
     }
 
@@ -126,7 +136,11 @@ impl AiRunJob {
         site_id: Uuid,
     ) -> Result<Option<Run>, AppError> {
         let prompts = repo::list_prompts(&self.pool, workspace_id, site_id).await?;
-        let ids = self.engines.ids();
+        let ids = self
+            .engines
+            .for_workspace(&self.pool, &self.config, workspace_id)
+            .await?
+            .ids();
         if ids.is_empty() {
             // Keys may be added later, so the weekly chain goes on.
             schedule_next(&self.pool, workspace_id, site_id).await;
@@ -242,6 +256,17 @@ async fn ask_engine(
                     Some(engine) => engine.ask(&prompt.text).await,
                     None => Err(EngineError::Transport),
                 };
+                if engine.is_some() {
+                    crate::usage::record_quietly(
+                        &ctx.pool,
+                        ctx.workspace_id,
+                        &engine_id,
+                        "answer",
+                        1,
+                        None,
+                    )
+                    .await;
+                }
                 let model = engine.as_ref().map_or("", |engine| engine.model());
                 let stored =
                     answer_row(&ctx, &prompt, &engine_id, model, outcome, engine.is_none());

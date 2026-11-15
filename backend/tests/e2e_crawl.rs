@@ -40,6 +40,7 @@ async fn a_site_can_be_added_crawled_and_read_back(pool: PgPool) {
             delay: Duration::ZERO,
             ..CrawlSettings::default()
         },
+        config: None,
     };
     let worker = tokio::spawn(worker::run(
         pool.clone(),

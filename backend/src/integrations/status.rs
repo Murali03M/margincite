@@ -7,6 +7,8 @@ use serde::Serialize;
 
 use crate::auth::Principal;
 use crate::envelope::Envelope;
+use crate::error::AppError;
+use crate::settings::resolve;
 use crate::AppState;
 
 pub fn routes() -> Router<AppState> {
@@ -34,11 +36,12 @@ struct Status {
 
 async fn integrations(
     State(state): State<AppState>,
-    _principal: Principal,
-) -> Json<Envelope<Status>> {
+    principal: Principal,
+) -> Result<Json<Envelope<Status>>, AppError> {
     let config = &state.config;
-    let engines = config
-        .engines
+    let saved = resolve::load(&state.pool, config, principal.workspace_id).await?;
+    let settings = saved.engine_settings();
+    let engines = settings
         .all()
         .into_iter()
         .map(|(engine, setting)| Engine {
@@ -47,11 +50,11 @@ async fn integrations(
             model: setting.model.clone(),
         })
         .collect();
-    Json(Envelope::ok(Status {
+    Ok(Json(Envelope::ok(Status {
         secret_key_set: config.secret_key.is_some(),
         google: Google {
-            configured: config.google.is_some(),
+            configured: saved.google().0.is_some(),
         },
         engines,
-    }))
+    })))
 }

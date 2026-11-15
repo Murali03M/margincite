@@ -26,10 +26,10 @@ const MAX_BRAND_CHARS: usize = 100;
 const MAX_LIST: usize = 10;
 
 const NO_ENGINE: &str =
-    "No AI engine is set up. Add an API key for Claude, ChatGPT, Perplexity or Gemini on the server.";
+    "No AI engine is set up. Add an API key for Claude, ChatGPT, Perplexity or Gemini in Settings.";
 const NO_PROMPTS: &str = "Add at least one question before running a check.";
 const NO_CLAUDE: &str =
-    "Question suggestions use Claude. Set ANTHROPIC_API_KEY on the server to get them.";
+    "Question suggestions use Claude. Add a Claude API key in Settings to get them.";
 const SUGGEST_FAILED: &str = "Claude could not suggest questions right now. Try again in a minute.";
 
 pub fn routes() -> Router<AppState> {
@@ -204,7 +204,11 @@ async fn create_prompt(
         ));
     }
     let prompt = repo::create_prompt(&state.pool, ws, site_id, &text).await?;
-    if !state.engines.configured().is_empty() {
+    let engines = state
+        .engines
+        .for_workspace(&state.pool, &state.config, ws)
+        .await?;
+    if !engines.configured().is_empty() {
         run::schedule_next(&state.pool, ws, site_id).await;
     }
     Ok((StatusCode::CREATED, Json(Envelope::ok(prompt))))
@@ -234,8 +238,11 @@ async fn suggest(
 ) -> Result<Json<Envelope<Suggestions>>, AppError> {
     let ws = principal.workspace_id;
     let site = sites::get(&state.pool, ws, site_id).await?;
-    let claude = state
+    let engines = state
         .engines
+        .for_workspace(&state.pool, &state.config, ws)
+        .await?;
+    let claude = engines
         .claude()
         .ok_or_else(|| AppError::Invalid(NO_CLAUDE.into()))?;
     repo::spend_suggestion(&state.pool, ws, site_id).await?;
@@ -291,7 +298,11 @@ async fn start_run(
 ) -> Result<(StatusCode, Json<Envelope<Run>>), AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;
-    let engines = state.engines.ids();
+    let engines = state
+        .engines
+        .for_workspace(&state.pool, &state.config, ws)
+        .await?
+        .ids();
     if engines.is_empty() {
         return Err(AppError::Invalid(NO_ENGINE.into()));
     }

@@ -78,6 +78,7 @@ async fn start_crawl(
             "A crawl of this site is already running.".into(),
         ));
     }
+    crate::settings::routes::require_contact(&state, principal.workspace_id).await?;
     ensure_daily_allowance(&state.pool, principal.workspace_id).await?;
     let crawl_id = start_for_site(&state, principal.workspace_id, site_id, "manual").await?;
     let crawl = repo::get_crawl(&state.pool, principal.workspace_id, crawl_id).await?;

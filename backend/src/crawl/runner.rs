@@ -43,6 +43,26 @@ pub struct CrawlDeps {
     pub client: CrawlClient,
     pub renderer: Arc<dyn Renderer>,
     pub settings: CrawlSettings,
+    /// When set, each crawl announces the contact address of its own
+    /// workspace (saved in Settings, else the environment) instead of the
+    /// one `client` was made with.
+    pub config: Option<Arc<crate::config::Config>>,
+}
+
+impl CrawlDeps {
+    /// These dependencies with the workspace's contact on the client.
+    /// `Ok(None)` when no contact is set anywhere.
+    async fn for_workspace(&self, workspace_id: Uuid) -> anyhow::Result<Option<CrawlDeps>> {
+        let Some(config) = &self.config else {
+            return Ok(Some(self.clone()));
+        };
+        let contact =
+            crate::settings::resolve::crawler_contact(&self.pool, config, workspace_id).await?;
+        Ok(contact.map(|contact| CrawlDeps {
+            client: self.client.with_contact(&contact),
+            ..self.clone()
+        }))
+    }
 }
 
 struct Item {
@@ -121,6 +141,16 @@ const CRAWL_FAILED: &str = "The crawl stopped because of a problem on our side. 
 /// Runs one crawl. When it returns an error the crawl is marked `failed`, so
 /// it never stays `running`; the job may still be retried and reuses the row.
 pub async fn run_crawl(deps: &CrawlDeps, workspace_id: Uuid, crawl_id: Uuid) -> anyhow::Result<()> {
+    let own = match deps.for_workspace(workspace_id).await {
+        Ok(Some(own)) => own,
+        Ok(None) => {
+            let message = crate::settings::routes::NO_CONTACT;
+            repo::fail_crawl(&deps.pool, workspace_id, crawl_id, message).await?;
+            return Ok(());
+        }
+        Err(err) => return Err(err),
+    };
+    let deps = &own;
     let result = execute(deps, workspace_id, crawl_id).await;
     if let Err(err) = &result {
         tracing::error!(%crawl_id, error = %err, "crawl failed");
@@ -524,6 +554,11 @@ impl JobHandler for CrawlJob {
 
     async fn run(&self, job: &Job) -> anyhow::Result<()> {
         let workspace_id = parse_id(&job.payload, "workspace_id")?;
+        if job.payload.get("crawl_id").is_none() && self.no_contact(workspace_id).await? {
+            // A scheduled crawl waits for a contact address instead of failing.
+            let site_id = parse_id(&job.payload, "site_id")?;
+            return schedule_next(&self.deps.pool, workspace_id, site_id).await;
+        }
         let Some(crawl_id) = self.crawl_for(job, workspace_id).await? else {
             return Ok(());
         };
@@ -547,6 +582,10 @@ impl JobHandler for CrawlJob {
 }
 
 impl CrawlJob {
+    async fn no_contact(&self, workspace_id: Uuid) -> anyhow::Result<bool> {
+        Ok(self.deps.for_workspace(workspace_id).await?.is_none())
+    }
+
     /// The crawl a job runs. A scheduled job has none yet: it creates one and
     /// records it on the job, so a retry of the job finds the same row.
     async fn crawl_for(&self, job: &Job, workspace_id: Uuid) -> anyhow::Result<Option<Uuid>> {

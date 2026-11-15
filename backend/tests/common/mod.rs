@@ -123,6 +123,9 @@ async fn spawn(
         state = state.with_google(hosts);
     }
     if let Some(base) = bing_base {
+        // DataForSEO lives beside Bing on the same mock server.
+        let root = base.trim_end_matches("/bing/").to_string();
+        state = state.with_dataforseo(&format!("{root}/dataforseo"));
         state = state.with_bing(&base);
     }
     tokio::spawn(async move {

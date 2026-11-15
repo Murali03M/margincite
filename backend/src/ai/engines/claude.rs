@@ -16,7 +16,7 @@ use super::{
     EngineId,
 };
 
-const VERSION: &str = "2026-10-21";
+pub(crate) const VERSION: &str = "2026-10-21";
 const BETA: &str = "server-side-fallback-2026-07-01";
 const MAX_TOKENS: u32 = 4096;
 const MAX_SEARCHES: u32 = 5;

@@ -185,10 +185,7 @@ async fn suggestions_need_a_claude_key(pool: PgPool) {
     let w = GoogleWorld::new(pool).await;
     let (status, body) = w.post(&w.ai_path("/prompts/suggest")).await;
     assert_eq!(status, 422);
-    assert!(body["error"]
-        .as_str()
-        .unwrap()
-        .contains("ANTHROPIC_API_KEY"));
+    assert!(body["error"].as_str().unwrap().contains("Settings"));
 }
 
 #[sqlx::test]
@@ -593,6 +590,7 @@ async fn a_slow_engine_becomes_an_answer_with_an_error_and_the_run_completes(poo
     let id: Uuid = body["data"]["id"].as_str().unwrap().parse().unwrap();
     let handler = margincite::ai::run::AiRunJob::new(
         w.pool.clone(),
+        std::sync::Arc::new(common::test_config(&common::ai::ai_settings())),
         w.ai_engines(std::time::Duration::from_millis(400)),
     );
     use margincite::jobs::worker::JobHandler;

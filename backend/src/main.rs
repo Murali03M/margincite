@@ -15,7 +15,9 @@ use tokio_util::sync::CancellationToken;
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt().init();
-    let config = match Config::from_env(|key| std::env::var(key).ok()) {
+    let config = match Config::from_env(|key| std::env::var(key).ok())
+        .and_then(Config::with_secret_key_file)
+    {
         Ok(config) => config,
         Err(err) => {
             eprintln!("{err}");
@@ -95,9 +97,10 @@ async fn run_workers(state: AppState, shutdown: CancellationToken) {
     let renderer = renderer_for(&state).await;
     let deps = CrawlDeps {
         pool: state.pool.clone(),
-        client: CrawlClient::new(&state.config.crawler_contact, Network::Public),
+        client: CrawlClient::new("unset", Network::Public),
         renderer,
         settings: CrawlSettings::default(),
+        config: Some(state.config.clone()),
     };
     let handlers: Vec<Arc<dyn JobHandler>> = vec![
         Arc::new(CrawlJob { deps }),
@@ -111,7 +114,11 @@ async fn run_workers(state: AppState, shutdown: CancellationToken) {
             state.config.clone(),
             state.bing.clone(),
         )),
-        Arc::new(AiRunJob::new(state.pool.clone(), state.engines.clone())),
+        Arc::new(AiRunJob::new(
+            state.pool.clone(),
+            state.config.clone(),
+            state.engines.clone(),
+        )),
     ];
     let lanes = [Lane::Only(&[AI_KIND]), Lane::Except(&[AI_KIND])];
     let loops = lanes.map(|lane| {

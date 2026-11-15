@@ -10,7 +10,10 @@ pub struct Config {
     pub database_url: String,
     pub bind_addr: SocketAddr,
     pub dev_tokens: Vec<(String, String)>,
-    pub crawler_contact: String,
+    /// `CRAWLER_CONTACT`: the fallback for a workspace that has not saved its
+    /// own contact in Settings. None is fine at start-up; crawling is refused
+    /// until one is set somewhere.
+    pub crawler_contact: Option<String>,
     pub chrome_path: Option<PathBuf>,
     /// `RENDER_SITES_I_TRUST=yes`. Rendering lets the crawled pages make this
     /// machine fetch internal addresses, so it is a separate, explicit opt-in.
@@ -21,6 +24,49 @@ pub struct Config {
     pub public_base_url: Url,
     pub google: Option<GoogleCredentials>,
     pub engines: EngineSettings,
+    /// `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD`, both or neither.
+    pub dataforseo: Option<DataForSeoCredentials>,
+    /// `PAGESPEED_API_KEY`.
+    pub pagespeed_key: Option<Redacted>,
+    /// `MARGINCITE_DATA_DIR`: where the generated secret key lives. Relative
+    /// to the folder the server starts in; `.data` by default.
+    pub data_dir: PathBuf,
+}
+
+/// Text that must never reach a log line: its `Debug` output hides it.
+#[derive(Clone)]
+pub struct Redacted(String);
+
+impl Redacted {
+    pub fn new(value: impl Into<String>) -> Self {
+        Redacted(value.into())
+    }
+
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Redacted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Redacted(..)")
+    }
+}
+
+/// A DataForSEO login and password.
+#[derive(Clone)]
+pub struct DataForSeoCredentials {
+    pub login: String,
+    pub password: String,
+}
+
+impl std::fmt::Debug for DataForSeoCredentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DataForSeoCredentials")
+            .field("login", &"..")
+            .field("password", &"..")
+            .finish()
+    }
 }
 
 /// The OAuth client Margincite uses to ask for Search Console access.
@@ -61,7 +107,51 @@ impl std::fmt::Debug for EngineSetting {
     }
 }
 
-/// The four AI engines. An engine without a key is off.
+/// One AI provider as the environment knows it: the variables that can set
+/// its key and model, and the model used when nobody says. A new provider is
+/// one more row in `PROVIDERS`.
+pub struct ProviderSpec {
+    pub name: &'static str,
+    pub env_key: &'static str,
+    pub env_model: &'static str,
+    pub default_model: &'static str,
+}
+
+/// Every AI provider, in the fixed order the API lists them.
+pub const PROVIDERS: [ProviderSpec; 4] = [
+    ProviderSpec {
+        name: "claude",
+        env_key: "ANTHROPIC_API_KEY",
+        env_model: "CLAUDE_MODEL",
+        default_model: "claude-opus-5-5",
+    },
+    ProviderSpec {
+        name: "chatgpt",
+        env_key: "OPENAI_API_KEY",
+        env_model: "OPENAI_MODEL",
+        default_model: "gpt-5.6",
+    },
+    ProviderSpec {
+        name: "perplexity",
+        env_key: "PERPLEXITY_API_KEY",
+        env_model: "PERPLEXITY_MODEL",
+        default_model: "sonar",
+    },
+    ProviderSpec {
+        name: "gemini",
+        env_key: "GEMINI_API_KEY",
+        env_model: "GEMINI_MODEL",
+        default_model: "gemini-3.5-flash",
+    },
+];
+
+/// The spec of a provider by its API name.
+pub fn provider_spec(name: &str) -> Option<&'static ProviderSpec> {
+    PROVIDERS.iter().find(|spec| spec.name == name)
+}
+
+/// The AI engines as the environment sets them up: the fallback for a
+/// workspace that has saved nothing of its own. An engine without a key is off.
 #[derive(Debug, Clone)]
 pub struct EngineSettings {
     pub claude: EngineSetting,
@@ -71,7 +161,7 @@ pub struct EngineSettings {
 }
 
 impl EngineSettings {
-    /// Every engine by its API name, in a fixed order.
+    /// Every engine by its API name, in the order of `PROVIDERS`.
     pub fn all(&self) -> [(&'static str, &EngineSetting); 4] {
         [
             ("claude", &self.claude),
@@ -81,21 +171,45 @@ impl EngineSettings {
         ]
     }
 
+    pub fn get(&self, name: &str) -> Option<&EngineSetting> {
+        self.all()
+            .into_iter()
+            .find(|(engine, _)| *engine == name)
+            .map(|(_, setting)| setting)
+    }
+
+    /// The same settings with one engine replaced.
+    pub fn with(mut self, name: &str, setting: EngineSetting) -> EngineSettings {
+        match name {
+            "claude" => self.claude = setting,
+            "chatgpt" => self.chatgpt = setting,
+            "perplexity" => self.perplexity = setting,
+            "gemini" => self.gemini = setting,
+            _ => {}
+        }
+        self
+    }
+
     fn from_env(vars: &impl Fn(&str) -> Option<String>) -> EngineSettings {
-        let engine = |key: &str, model: &str, default: &str| EngineSetting {
-            api_key: optional(vars, key),
-            model: optional(vars, model).unwrap_or_else(|| default.to_string()),
+        let engine = |name: &str| {
+            let spec = provider_spec(name).expect("every engine has a spec");
+            EngineSetting {
+                api_key: optional(vars, spec.env_key),
+                model: optional(vars, spec.env_model)
+                    .unwrap_or_else(|| spec.default_model.to_string()),
+            }
         };
         EngineSettings {
-            claude: engine("ANTHROPIC_API_KEY", "CLAUDE_MODEL", "claude-opus-5-5"),
-            chatgpt: engine("OPENAI_API_KEY", "OPENAI_MODEL", "gpt-5.6"),
-            perplexity: engine("PERPLEXITY_API_KEY", "PERPLEXITY_MODEL", "sonar"),
-            gemini: engine("GEMINI_API_KEY", "GEMINI_MODEL", "gemini-3.5-flash"),
+            claude: engine("claude"),
+            chatgpt: engine("chatgpt"),
+            perplexity: engine("perplexity"),
+            gemini: engine("gemini"),
         }
     }
 }
 
 const DEFAULT_PUBLIC_BASE_URL: &str = "http://localhost:5174";
+pub const DEFAULT_DATA_DIR: &str = ".data";
 
 #[derive(Debug)]
 pub struct ConfigError(String);
@@ -117,7 +231,7 @@ impl std::error::Error for ConfigError {}
 impl Config {
     pub fn from_env(vars: impl Fn(&str) -> Option<String>) -> Result<Config, ConfigError> {
         let database_url = required(&vars, "DATABASE_URL")?;
-        let crawler_contact = required(&vars, "CRAWLER_CONTACT")?;
+        let crawler_contact = optional(&vars, "CRAWLER_CONTACT");
         let bind_addr = parse_bind(vars("BIND_ADDR"))?;
         let dev_tokens = parse_tokens(vars("DEV_API_TOKENS").as_deref().unwrap_or(""))?;
         let chrome_path = vars("CHROME_PATH")
@@ -138,7 +252,22 @@ impl Config {
             public_base_url: parse_public_base_url(&vars)?,
             google: parse_google(&vars)?,
             engines: EngineSettings::from_env(&vars),
+            dataforseo: parse_dataforseo(&vars)?,
+            pagespeed_key: optional(&vars, "PAGESPEED_API_KEY").map(Redacted::new),
+            data_dir: optional(&vars, "MARGINCITE_DATA_DIR")
+                .map_or_else(|| PathBuf::from(DEFAULT_DATA_DIR), PathBuf::from),
         })
+    }
+
+    /// Makes sure there is a sealing key: `MARGINCITE_SECRET_KEY` when it is
+    /// set (nothing is read or written on disk then), otherwise the key in the
+    /// data folder, made the first time. The server calls this at start-up;
+    /// `from_env` itself never touches the disk.
+    pub fn with_secret_key_file(mut self) -> Result<Config, ConfigError> {
+        if self.secret_key.is_none() {
+            self.secret_key = Some(Secrets::load_or_create(&self.data_dir)?);
+        }
+        Ok(self)
     }
 
     /// The browser to render with: only when a browser is set and the operator
@@ -196,6 +325,25 @@ fn parse_google(
     }
 }
 
+/// Both DataForSEO values or neither.
+fn parse_dataforseo(
+    vars: &impl Fn(&str) -> Option<String>,
+) -> Result<Option<DataForSeoCredentials>, ConfigError> {
+    match (
+        optional(vars, "DATAFORSEO_LOGIN"),
+        optional(vars, "DATAFORSEO_PASSWORD"),
+    ) {
+        (Some(login), Some(password)) => Ok(Some(DataForSeoCredentials { login, password })),
+        (None, None) => Ok(None),
+        (Some(_), None) => Err(ConfigError::new(
+            "DATAFORSEO_PASSWORD is required when DATAFORSEO_LOGIN is set",
+        )),
+        (None, Some(_)) => Err(ConfigError::new(
+            "DATAFORSEO_LOGIN is required when DATAFORSEO_PASSWORD is set",
+        )),
+    }
+}
+
 fn parse_bind(raw: Option<String>) -> Result<SocketAddr, ConfigError> {
     let raw = raw.unwrap_or_else(|| "127.0.0.1:8787".to_string());
     raw.parse()
@@ -243,7 +391,10 @@ mod tests {
             config.dev_tokens,
             vec![("tok".into(), "ada@example.com".into())]
         );
-        assert_eq!(config.crawler_contact, "https://example.com/margincite-bot");
+        assert_eq!(
+            config.crawler_contact.as_deref(),
+            Some("https://example.com/margincite-bot")
+        );
         assert_eq!(
             config.chrome_path.unwrap().to_string_lossy(),
             "/Applications/Google Chrome.app"
@@ -299,13 +450,60 @@ mod tests {
     }
 
     #[test]
-    fn missing_crawler_contact_names_the_variable() {
-        let err = Config::from_env(|key| match key {
+    fn a_missing_crawler_contact_is_not_a_start_up_error() {
+        let config = Config::from_env(|key| match key {
             "DATABASE_URL" => Some("postgres://localhost/margincite_dev".into()),
             _ => None,
         })
-        .unwrap_err();
-        assert!(err.to_string().contains("CRAWLER_CONTACT"));
+        .unwrap();
+        assert!(config.crawler_contact.is_none());
+        assert_eq!(config.data_dir, PathBuf::from(".data"));
+    }
+
+    #[test]
+    fn the_key_file_is_only_used_when_the_environment_has_no_key() {
+        let dir = std::env::temp_dir().join(format!("margincite-cfg-{}", uuid::Uuid::new_v4()));
+        let dir_text = dir.to_string_lossy().to_string();
+        let env_key = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=".to_string();
+        let with = |key: Option<String>| {
+            let dir_text = dir_text.clone();
+            Config::from_env(move |name| match name {
+                "DATABASE_URL" => Some("postgres://localhost/margincite_dev".into()),
+                "MARGINCITE_DATA_DIR" => Some(dir_text.clone()),
+                "MARGINCITE_SECRET_KEY" => key.clone(),
+                _ => None,
+            })
+            .unwrap()
+        };
+        let config = with(Some(env_key)).with_secret_key_file().unwrap();
+        assert!(config.secret_key.is_some());
+        assert!(!dir.exists(), "an environment key touches no disk");
+        let config = with(None).with_secret_key_file().unwrap();
+        assert!(config.secret_key.is_some());
+        assert!(dir.join("secret.key").is_file());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn dataforseo_and_pagespeed_come_from_the_environment() {
+        let config = Config::from_env(base(&[
+            ("DATAFORSEO_LOGIN", "me@example.com"),
+            ("DATAFORSEO_PASSWORD", "pw"),
+            ("PAGESPEED_API_KEY", "psi"),
+            ("MARGINCITE_DATA_DIR", "/tmp/x"),
+        ]))
+        .unwrap();
+        let seo = config.dataforseo.unwrap();
+        assert_eq!(
+            (seo.login.as_str(), seo.password.as_str()),
+            ("me@example.com", "pw")
+        );
+        assert_eq!(config.pagespeed_key.unwrap().expose(), "psi");
+        assert_eq!(config.data_dir, PathBuf::from("/tmp/x"));
+        let err = Config::from_env(base(&[("DATAFORSEO_LOGIN", "a")])).unwrap_err();
+        assert!(err.to_string().contains("DATAFORSEO_PASSWORD"));
+        let err = Config::from_env(base(&[("DATAFORSEO_PASSWORD", "a")])).unwrap_err();
+        assert!(err.to_string().contains("DATAFORSEO_LOGIN"));
     }
 
     #[test]
@@ -444,10 +642,20 @@ mod tests {
             ("GOOGLE_CLIENT_ID", "id"),
             ("GOOGLE_CLIENT_SECRET", "very-secret"),
             ("ANTHROPIC_API_KEY", "sk-hidden"),
+            ("DATAFORSEO_LOGIN", "login-hidden"),
+            ("DATAFORSEO_PASSWORD", "pw-hidden"),
+            ("PAGESPEED_API_KEY", "psi-hidden"),
         ]))
         .unwrap();
         let shown = format!("{config:?}");
-        for secret in ["very-secret", "sk-hidden", "BwcHBw"] {
+        for secret in [
+            "very-secret",
+            "sk-hidden",
+            "BwcHBw",
+            "login-hidden",
+            "pw-hidden",
+            "psi-hidden",
+        ] {
             assert!(!shown.contains(secret), "{secret}");
         }
     }

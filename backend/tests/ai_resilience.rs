@@ -120,20 +120,21 @@ async fn a_dead_job_that_made_no_run_leaves_a_manual_run_alone(pool: PgPool) {
 
 #[sqlx::test]
 async fn a_weekly_run_that_finds_no_engine_keys_is_put_off_a_week_not_dropped(pool: PgPool) {
-    use margincite::ai::engines::Engines;
+    use margincite::ai::engines::EngineFactory;
     use margincite::ai::run::AiRunJob;
     use std::sync::Arc;
     use std::time::Duration;
 
     let w = GoogleWorld::new(pool).await;
     w.add_prompt(Q1).await;
-    let engines = Engines::new(
-        &common::test_config(&[]).engines,
-        &common::engine_bases(&w.mock.uri()),
-        Duration::from_secs(5),
-    );
-    assert!(engines.ids().is_empty());
-    let handler = AiRunJob::new(w.pool.clone(), Arc::new(engines));
+    let factory = EngineFactory::new(common::engine_bases(&w.mock.uri()), Duration::from_secs(5));
+    let config = Arc::new(common::test_config(&[]));
+    let none = factory
+        .for_workspace(&w.pool, &config, w.workspace_id)
+        .await
+        .unwrap();
+    assert!(none.ids().is_empty());
+    let handler = AiRunJob::new(w.pool.clone(), config, Arc::new(factory));
     handler.run(&w.ai_job(None)).await.unwrap();
     assert!(runs(&w).await.is_empty(), "nothing was asked");
     let wait: f64 = sqlx::query_scalar(

@@ -188,8 +188,8 @@ pub async fn sync_site(
     workspace_id: Uuid,
     site_id: Uuid,
 ) -> anyhow::Result<()> {
-    let (Some(credentials), Some(secrets)) = (config.google.as_ref(), config.secret_key.as_ref())
-    else {
+    let credentials = crate::settings::resolve::google(pool, config, workspace_id).await?;
+    let (Some(credentials), Some(secrets)) = (credentials, config.secret_key.as_ref()) else {
         return Ok(());
     };
     let Some(connection) = repo::get_connection(pool, workspace_id, site_id).await? else {
@@ -203,7 +203,7 @@ pub async fn sync_site(
         return Ok(());
     };
     let fetched = match client
-        .refresh_access_token(credentials, &refresh_token)
+        .refresh_access_token(&credentials, &refresh_token)
         .await
     {
         Ok(access) => fetch(client, &access, &property).await,

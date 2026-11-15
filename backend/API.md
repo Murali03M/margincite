@@ -105,7 +105,7 @@ Endpoints:
 
 ## Integrations
 
-- `GET /integrations` → what the server is set up with. It never returns a key, secret or client id.
+- `GET /integrations` → what the caller's workspace is set up with (its saved settings first, the server's environment second). It never returns a key, secret or client id.
 
   ```
   { secret_key_set: bool,
@@ -113,7 +113,36 @@ Endpoints:
     engines: [{ engine: "claude" | "chatgpt" | "perplexity" | "gemini", configured: bool, model: string }] }
   ```
 
-  `engines` always has the four entries in that order. An engine is `configured` when its API key is set in the server's environment.
+  `engines` always has the four entries in that order. An engine is `configured` when the workspace saved a key for it or the server's environment has one.
+
+## Settings
+
+Everything a person sets up in the app. Secrets are write-only: no endpoint returns one, whole or in part, and they never reach a log line or an error message. They are sealed with the server's secret key before they are stored (422 "Secrets cannot be saved because the server has no secret key yet." when there is none, which cannot happen once the server has started: it makes `.data/secret.key` when `MARGINCITE_SECRET_KEY` is unset). Request bodies of these endpoints are never quoted back in an error: a body that cannot be read is 422 "The request could not be read. Check the fields and try again."
+
+Lookup order for every value: the workspace's saved value, then the environment variable of the same meaning, then the built-in default. A saved secret that can no longer be opened counts as not saved.
+
+- `GET /settings` →
+
+  ```
+  { providers: [ProviderOut], 
+    google: { client_id_set, client_secret_set, source },
+    dataforseo: { login_set, password_set, source, status, error, balance: number | null, checked_at },
+    pagespeed: { key_set, source },
+    crawler: { contact: string | null, contact_source },
+    secret_key_ready: bool }
+  ProviderOut = { provider: "claude" | "chatgpt" | "perplexity" | "gemini", key_set, source: "workspace" | "environment" | "none",
+                  model, default_model, status: "ok" | "error" | "unchecked", error: string | null, checked_at: string | null }
+  ```
+
+  `source` is `"workspace"`, `"environment"` or `"none"`. `status` is the outcome of the last test; `unchecked` before any.
+- `PUT /settings/providers/{provider}` with `{ api_key?, model? }` → `ProviderOut`. Saves, then tests the provider's key with one cheap request. A failed test still saves and reports `status: "error"` with a plain sentence ("The key was rejected.", "The provider answered with HTTP 500.", "The provider could not be reached.", "The provider did not answer in time.", "The provider's answer could not be read."), never the provider's own words. An empty `model` goes back to the environment's or the default. 422 for neither field, an API key with spaces or longer than 512 characters, or a model with characters outside letters, digits and `. - _ :`. 404 for an unknown provider.
+- `POST /settings/providers/{provider}/test` → `ProviderOut`. `DELETE /settings/providers/{provider}` removes the workspace's key and model and returns the new `ProviderOut`.
+- `PUT /settings/google` with `{ client_id, client_secret }`, `DELETE /settings/google` → `{ client_id_set, client_secret_set, source }`. The client ID and secret are used as a pair, never one from each source.
+- `PUT /settings/dataforseo` with `{ login, password }` (tested at once with `GET /v3/appendix/user_data`, which returns the balance), `POST /settings/dataforseo/test`, `DELETE /settings/dataforseo` → the `dataforseo` object above.
+- `PUT /settings/pagespeed` with `{ api_key }`, `DELETE /settings/pagespeed` → `{ key_set, source }`.
+- `PUT /settings/crawler` with `{ contact }` (an email address or an http(s) address, at most 200 characters, no spaces), `DELETE /settings/crawler` → `{ contact, contact_source }`. With no contact anywhere, adding a site and starting a crawl are 422 `"Add a contact address in Settings before crawling. It is sent with every request the crawler makes."`; a scheduled crawl waits a week instead of failing.
+- `GET /sites/{id}/settings` and `PUT` with any of `{ display_name?, page_cap? (10 to 5000), country?, language?, device? ("desktop" | "mobile"), track_rankings?, ranking_frequency? ("daily" | "weekly") }` → `{ display_name, page_cap, country, language, device, track_rankings, ranking_frequency, countries: [{ code, name }], languages: [{ code, name }] }`. Defaults are `US`, `en`, `desktop`, true, `weekly`. A field left out is unchanged; an unknown country or language, a page cap out of range, a blank name or any other bad value is 422 and nothing is saved.
+- `GET /usage?days=30` (1 to 365) → `[{ source, kind, calls, estimated_cost_usd: number | null, day }]`, newest day first, one row per UTC day, source and kind. Every AI answer is counted (`source` the engine, `kind` `"answer"`, no cost estimate).
 
 ## Keywords
 
@@ -206,11 +235,11 @@ A sync runs as a `bing_sync` job: connecting, "Sync now" and a weekly schedule e
 
 ## AI visibility
 
-Asks AI assistants the questions customers ask and notes whether the site is mentioned or cited. Each engine is optional and is turned on by a key in the server's environment (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `PERPLEXITY_API_KEY`, `GEMINI_API_KEY`; models from `CLAUDE_MODEL`, `OPENAI_MODEL`, `PERPLEXITY_MODEL`, `GEMINI_MODEL`). Keys are never stored in the database, returned or logged. An answer stores only its text (cut at 20,000 characters), its citations and token counts; an engine's own error text is never stored, only a plain sentence such as "The engine rejected the API key (HTTP 401)."
+Asks AI assistants the questions customers ask and notes whether the site is mentioned or cited. Each engine is optional and is turned on by a key saved in Settings, or in the server's environment as a fallback (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `PERPLEXITY_API_KEY`, `GEMINI_API_KEY`; models from `CLAUDE_MODEL`, `OPENAI_MODEL`, `PERPLEXITY_MODEL`, `GEMINI_MODEL`). Keys saved in the app are sealed in the database; no key is ever returned or logged. An answer stores only its text (cut at 20,000 characters), its citations and token counts; an engine's own error text is never stored, only a plain sentence such as "The engine rejected the API key (HTTP 401)."
 
 - `GET /sites/{id}/ai/settings`, `PUT` with `{ brand_name, aliases: string[], competitors: string[] }` → the saved settings (all three default to empty). The brand name and each alias are at most 100 characters, at most 10 aliases and 10 competitors, else 422. Competitors are domains; an address such as `https://www.rival.com/pricing` is reduced to `rival.com`, and anything that is not a domain is 422. Duplicates (any case) are dropped.
 - `GET /sites/{id}/ai/prompts` → `[{ id, text, created_at }]`. `POST` with `{ text }` → 201; the text is trimmed and must be 10 to 300 characters (422), at most 25 per site (409 `"A site can have at most 25 questions."`), unique ignoring case (409). `DELETE /ai/prompts/{id}` keeps the answers already stored and re-runs the checks so the question's item resolves.
-- `POST /sites/{id}/ai/prompts/suggest` → `{ suggestions: string[] }`: up to 10 questions written by Claude without web search, none naming the brand, 10 to 300 characters each. Nothing is saved. 422 without `ANTHROPIC_API_KEY`, 502 when Claude fails, 429 ("You have asked for suggestions 10 times today for this site. Try again tomorrow.") after 10 requests for the site in a UTC day. Every request counts, including one Claude then fails.
+- `POST /sites/{id}/ai/prompts/suggest` → `{ suggestions: string[] }`: up to 10 questions written by Claude without web search, none naming the brand, 10 to 300 characters each. Nothing is saved. 422 without a Claude key (saved in Settings or `ANTHROPIC_API_KEY`), 502 when Claude fails, 429 ("You have asked for suggestions 10 times today for this site. Try again tomorrow.") after 10 requests for the site in a UTC day. Every request counts, including one Claude then fails.
 - `POST /sites/{id}/ai/runs` → 202 `Run`. 422 when no engine is set up or the site has no questions; 409 while a run is queued or running (the database allows one per site); 429 after 3 manual runs for the site in a UTC day ("You have used today's 3 AI visibility checks for this site. Try again tomorrow."), and 429 after 10 manual runs for the workspace in a UTC day, across all its sites ("You have used today's 10 AI visibility checks for this workspace. Try again tomorrow."). The workspace count is kept in `ai_usage`, which a deleted site does not take with it, so deleting and re-adding a site does not give runs back. Scheduled runs are not counted.
 - `GET /sites/{id}/ai/runs?page&limit` (newest first), `GET /ai/runs/{id}` → `Run = { id, status: "queued" | "running" | "completed" | "failed", trigger: "manual" | "scheduled", engines: string[], answers_total, answers_done, error: string | null, started_at, finished_at, created_at }`. `engines` are the engines that were set up when the run was made. A run is `failed` only when every answer failed.
 - `GET /ai/runs/{id}/answers` → `[{ id, prompt_id, prompt, engine, model, mentioned, cited, citation_rank: int | null, cited_domains: string[], competitor_mentions: string[], error: string | null }]`, ordered by question then engine.

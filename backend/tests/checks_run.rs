@@ -29,6 +29,7 @@ fn deps(pool: PgPool) -> CrawlDeps {
             delay: Duration::ZERO,
             ..CrawlSettings::default()
         },
+        config: None,
     }
 }
 

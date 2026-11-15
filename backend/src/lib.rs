@@ -16,11 +16,13 @@ pub mod jobs;
 pub mod keywords;
 pub mod metrics;
 pub mod secrets;
+pub mod settings;
 pub mod sites;
 pub mod suggestions;
+pub mod usage;
 pub mod workspaces;
 
-use ai::engines::{EngineBases, Engines, ENGINE_TIMEOUT};
+use ai::engines::{EngineBases, EngineFactory};
 use auth::{Authenticator, DevTokenAuthenticator};
 use config::Config;
 use integrations::bing::BingClient;
@@ -34,8 +36,10 @@ pub struct AppState {
     pub google: Arc<GoogleClient>,
     /// Talks to Bing Webmaster Tools. Tests swap in one that points at a mock.
     pub bing: Arc<BingClient>,
-    /// The AI engines that have a key. Tests swap in ones that point at a mock.
-    pub engines: Arc<Engines>,
+    /// Builds each workspace's AI engines. Tests swap in one that points at a mock.
+    pub engines: Arc<EngineFactory>,
+    /// DataForSEO's address. Tests swap in a mock.
+    pub dataforseo_base: String,
     pub(crate) auth: Arc<dyn Authenticator>,
     /// Counts every request by the caller's address.
     pub(crate) limiter: Arc<http::RateLimiter>,
@@ -49,17 +53,14 @@ impl AppState {
             pool.clone(),
             config.dev_tokens.clone(),
         ));
-        let engines = Arc::new(Engines::new(
-            &config.engines,
-            &EngineBases::production(),
-            ENGINE_TIMEOUT,
-        ));
+        let engines = Arc::new(EngineFactory::production());
         Self {
             pool,
             config,
             google: Arc::new(GoogleClient::new(GoogleHosts::production())),
             bing: Arc::new(BingClient::production()),
             engines,
+            dataforseo_base: settings::test_provider::DATAFORSEO_BASE.to_string(),
             auth,
             limiter: Arc::new(http::RateLimiter::new(120)),
             workspace_limiter: Arc::new(http::RateLimiter::new(120)),
@@ -87,7 +88,13 @@ impl AppState {
     /// The same state asking AI engines at different addresses, with a
     /// different timeout. For tests.
     pub fn with_engines(mut self, bases: &EngineBases, timeout: std::time::Duration) -> Self {
-        self.engines = Arc::new(Engines::new(&self.config.engines, bases, timeout));
+        self.engines = Arc::new(EngineFactory::new(bases.clone(), timeout));
+        self
+    }
+
+    /// The same state talking to a different DataForSEO address. For tests.
+    pub fn with_dataforseo(mut self, base_url: &str) -> Self {
+        self.dataforseo_base = base_url.to_string();
         self
     }
 }

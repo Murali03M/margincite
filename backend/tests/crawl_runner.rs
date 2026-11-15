@@ -74,6 +74,7 @@ fn deps(pool: PgPool, renderer: Arc<dyn Renderer>) -> CrawlDeps {
             delay: Duration::ZERO,
             ..CrawlSettings::default()
         },
+        config: None,
     }
 }
 

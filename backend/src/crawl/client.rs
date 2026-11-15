@@ -73,6 +73,7 @@ pub struct CrawlClient {
     network: Network,
     limits: Limits,
     user_agent: String,
+    pins: Vec<(String, std::net::SocketAddr)>,
 }
 
 impl CrawlClient {
@@ -81,6 +82,7 @@ impl CrawlClient {
     }
 
     pub fn with_limits(contact: &str, network: Network, limits: Limits) -> Self {
+        let contact: String = contact.chars().filter(char::is_ascii_graphic).collect();
         let user_agent = format!("MarginciteBot/0.1 (+{contact})");
         let http = builder(network, limits, &user_agent)
             .build()
@@ -90,7 +92,18 @@ impl CrawlClient {
             network,
             limits,
             user_agent,
+            pins: Vec::new(),
         }
+    }
+
+    /// The same client announcing a different contact address. Pinned hosts
+    /// stay pinned.
+    pub fn with_contact(&self, contact: &str) -> Self {
+        let mut client = Self::with_limits(contact, self.network, self.limits);
+        for (host, addr) in &self.pins {
+            client = client.pin_host(host, *addr);
+        }
+        client
     }
 
     pub fn user_agent(&self) -> &str {
@@ -99,10 +112,12 @@ impl CrawlClient {
 
     /// Sends one host to a fixed address. Tests use it so a local site can have a public-looking name.
     pub fn pin_host(mut self, host: &str, addr: std::net::SocketAddr) -> Self {
-        self.http = builder(self.network, self.limits, &self.user_agent)
-            .resolve(host, addr)
-            .build()
-            .expect("crawler client");
+        self.pins.push((host.to_string(), addr));
+        let mut http = builder(self.network, self.limits, &self.user_agent);
+        for (host, addr) in &self.pins {
+            http = http.resolve(host, *addr);
+        }
+        self.http = http.build().expect("crawler client");
         self
     }
 

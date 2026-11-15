@@ -102,12 +102,16 @@ async fn status(
 
 /// Google sign-in works only when the server has both the Google client and
 /// the key that seals the token.
-fn setup(state: &AppState) -> Result<(&GoogleCredentials, &Secrets), AppError> {
-    match (state.config.google.as_ref(), state.config.secret_key.as_ref()) {
+async fn setup(
+    state: &AppState,
+    workspace_id: Uuid,
+) -> Result<(GoogleCredentials, &Secrets), AppError> {
+    let credentials =
+        crate::settings::resolve::google(&state.pool, &state.config, workspace_id).await?;
+    match (credentials, state.config.secret_key.as_ref()) {
         (Some(credentials), Some(secrets)) => Ok((credentials, secrets)),
         _ => Err(AppError::Invalid(
-            "Google sign-in is not set up on this server. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and MARGINCITE_SECRET_KEY."
-                .into(),
+            "Google sign-in is not set up. Add the Google client ID and secret in Settings.".into(),
         )),
     }
 }
@@ -124,7 +128,7 @@ async fn start(
 ) -> Result<Response, AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;
-    let (credentials, _) = setup(&state)?;
+    let (credentials, _) = setup(&state, ws).await?;
     let nonce = oauth::new_nonce();
     let state_id = repo::create_state(&state.pool, ws, site_id, &oauth::hash_nonce(&nonce)).await?;
     let redirect_uri = oauth::redirect_uri(&state.config.public_base_url);
@@ -207,13 +211,13 @@ async fn finish_sign_in(
     if code.len() > MAX_CODE_CHARS {
         return fail(site, Reason::TokenRejected);
     }
-    let Ok((credentials, secrets)) = setup(state) else {
+    let Ok((credentials, secrets)) = setup(state, pending.workspace_id).await else {
         return fail(site, Reason::NotConfigured);
     };
     let redirect_uri = oauth::redirect_uri(&state.config.public_base_url);
     let tokens = match state
         .google
-        .exchange_code(credentials, &redirect_uri, code)
+        .exchange_code(&credentials, &redirect_uri, code)
         .await
     {
         Ok(tokens) => tokens,
@@ -253,7 +257,7 @@ async fn access_token(
     workspace_id: Uuid,
     site_id: Uuid,
 ) -> Result<(Connection, String), AppError> {
-    let (credentials, secrets) = setup(state)?;
+    let (credentials, secrets) = setup(state, workspace_id).await?;
     let connection = repo::get_connection(&state.pool, workspace_id, site_id)
         .await?
         .ok_or_else(|| AppError::Invalid("Connect Google Search Console first.".into()))?;
@@ -271,7 +275,7 @@ async fn access_token(
         })?;
     match state
         .google
-        .refresh_access_token(credentials, &refresh_token)
+        .refresh_access_token(&credentials, &refresh_token)
         .await
     {
         Ok(token) => Ok((connection, token)),

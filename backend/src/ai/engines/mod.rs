@@ -1,4 +1,4 @@
-//! The four AI engines Margincite asks. Each one is a small HTTP client with
+//! The AI engines Margincite asks. Each one is a small HTTP client with
 //! its base address given at construction, so tests can point it at a mock.
 //!
 //! Response bodies are read as `serde_json::Value` on purpose: the services
@@ -41,6 +41,17 @@ impl EngineId {
             EngineId::Perplexity => "perplexity",
             EngineId::Gemini => "gemini",
         }
+    }
+
+    pub fn from_name(name: &str) -> Option<EngineId> {
+        [
+            EngineId::Claude,
+            EngineId::ChatGpt,
+            EngineId::Perplexity,
+            EngineId::Gemini,
+        ]
+        .into_iter()
+        .find(|id| id.as_str() == name)
     }
 }
 
@@ -125,8 +136,37 @@ impl EngineBases {
     }
 }
 
-/// The engines that have a key, in the fixed order claude, chatgpt,
-/// perplexity, gemini.
+/// Builds the engines one workspace may ask. Keys saved in the app apply from
+/// the next request, so nothing is built until it is needed.
+#[derive(Debug, Clone)]
+pub struct EngineFactory {
+    pub bases: EngineBases,
+    pub timeout: Duration,
+}
+
+impl EngineFactory {
+    pub fn new(bases: EngineBases, timeout: Duration) -> Self {
+        Self { bases, timeout }
+    }
+
+    pub fn production() -> Self {
+        Self::new(EngineBases::production(), ENGINE_TIMEOUT)
+    }
+
+    /// The engines with a key for this workspace: its own key first, the
+    /// server's environment second.
+    pub async fn for_workspace(
+        &self,
+        pool: &sqlx::PgPool,
+        config: &crate::config::Config,
+        workspace_id: uuid::Uuid,
+    ) -> Result<Engines, crate::error::AppError> {
+        let settings = crate::settings::resolve::engine_settings(pool, config, workspace_id).await?;
+        Ok(Engines::new(&settings, &self.bases, self.timeout))
+    }
+}
+
+/// The engines that have a key, in the order of `config::PROVIDERS`.
 pub struct Engines {
     claude: Option<Arc<ClaudeEngine>>,
     list: Vec<Arc<dyn Engine>>,

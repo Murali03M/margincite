@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use margincite::ai::engines::Engines;
+use margincite::ai::engines::EngineFactory;
 use margincite::ai::run::AiRunJob;
 use margincite::jobs::queue::Job;
 use margincite::jobs::worker::JobHandler;
@@ -217,15 +217,18 @@ impl GoogleWorld {
         self.post(&self.ai_path("/runs")).await
     }
 
-    /// The engines the job asks, from the world's settings and the mock.
-    pub fn ai_engines(&self, timeout: Duration) -> Arc<Engines> {
-        let config = test_config(&ai_settings());
+    /// Builds the engines the job asks, from the mock.
+    pub fn ai_engines(&self, timeout: Duration) -> Arc<EngineFactory> {
         let bases = engine_bases(&self.mock.uri());
-        Arc::new(Engines::new(&config.engines, &bases, timeout))
+        Arc::new(EngineFactory::new(bases, timeout))
     }
 
     pub fn ai_handler(&self) -> AiRunJob {
-        AiRunJob::new(self.pool.clone(), self.ai_engines(Duration::from_secs(10)))
+        AiRunJob::new(
+            self.pool.clone(),
+            Arc::new(test_config(&ai_settings())),
+            self.ai_engines(Duration::from_secs(10)),
+        )
     }
 
     pub fn ai_job(&self, run_id: Option<Uuid>) -> Job {

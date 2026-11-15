@@ -16,6 +16,10 @@ Rust is pinned to 1.100.0 for this crate only. Postgres 14 is already running lo
 
 ## Settings
 
+Only `DATABASE_URL` has to be set in a file. Everything else (AI provider keys and models, Google sign-in, DataForSEO, PageSpeed and the crawler's contact address) can be entered in the app under Settings, per workspace. A value saved in the app wins; the environment variable of the same meaning below is the fallback when a workspace has saved none, so an existing `.env` keeps working. Secrets entered in the app are encrypted in the database and are write-only: the app and the API only say a secret is set, never show it.
+
+The encryption key is made for you. When `MARGINCITE_SECRET_KEY` is not set, the first start creates `.data/secret.key` (32 random bytes, base64, readable by you only) next to where the server runs, and reuses it afterwards. The `.data` folder is git-ignored. **Back it up**: without that key, secrets saved in the app cannot be read and have to be entered again. If the file is damaged the server stops with a message instead of replacing it. `MARGINCITE_DATA_DIR` moves the folder.
+
 Copy the example and edit it:
 
 ```bash
@@ -25,20 +29,23 @@ cp .env.example .env
 | Setting | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | yes | Postgres URL for `margincite_dev` |
-| `CRAWLER_CONTACT` | yes | Email or page URL sent with every crawl request. Replace the placeholder before crawling a real site. |
+| `CRAWLER_CONTACT` | no | Fallback email or page URL sent with every crawl request. Set it in the app instead; without one anywhere, adding a site or crawling is refused until you do. |
+| `MARGINCITE_DATA_DIR` | no | Folder for the generated `secret.key`. Defaults to `.data`. |
 | `BIND_ADDR` | no | Defaults to `127.0.0.1:8787` |
 | `DEV_API_TOKENS` | no | Comma-separated `token=email` pairs for local sign-in |
 | `CHROME_PATH` | no | Chrome binary used to render pages that need JavaScript. Does nothing unless `RENDER_SITES_I_TRUST=yes` is also set. |
 | `RENDER_SITES_I_TRUST` | no | Set to `yes` to allow rendering. Without it, `CHROME_PATH` is ignored and a warning is logged. |
-| `MARGINCITE_SECRET_KEY` | no | Encrypts stored Google refresh tokens and Bing API keys. 32 random bytes as base64 (`openssl rand -base64 32`). An invalid value stops start-up. |
+| `MARGINCITE_SECRET_KEY` | no | Encrypts everything secret in the database. 32 random bytes as base64 (`openssl rand -base64 32`). When set, no key file is read or written. An invalid value stops start-up. |
 | `PUBLIC_BASE_URL` | no | Where the web app lives, for sign-in redirects. Defaults to `http://localhost:5174`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Google OAuth client for Search Console. Set both or neither; one alone stops start-up. |
 | `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` | no | Claude as an AI engine. Model defaults to `claude-opus-5-5`. |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | no | ChatGPT as an AI engine. Model defaults to `gpt-5.6`. |
 | `PERPLEXITY_API_KEY`, `PERPLEXITY_MODEL` | no | Perplexity as an AI engine. Model defaults to `sonar`. |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | no | Gemini as an AI engine. Model defaults to `gemini-3.5-flash`. |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | no | DataForSEO account. Set both or neither. |
+| `PAGESPEED_API_KEY` | no | Google PageSpeed Insights key. |
 
-AI engine keys are server settings: they are read from the environment, never stored in the database, and never returned by the API. An engine without a key is off. `GET /api/v1/integrations` shows which ones are on.
+An engine without a key is off. `GET /api/v1/integrations` shows which ones are on for your workspace, and `GET /api/v1/settings` shows where each value comes from.
 
 **Warning:** rendering lets the pages being crawled make your machine fetch internal addresses (for example `127.0.0.1` or a cloud metadata address). Turn it on only on your own machine, for sites you own.
 
@@ -79,7 +86,7 @@ curl -s http://127.0.0.1:8787/api/v1/crawls/CRAWL_ID \
   -H "authorization: Bearer dev-token"
 ```
 
-`CRAWLER_CONTACT` is sent on every request the crawler makes. Set it to an address a site owner can use before you point this at a real site.
+The crawler contact (Settings, or `CRAWLER_CONTACT`) is sent on every request the crawler makes. Set it to an address a site owner can use before you point this at a real site.
 
 ## Tests
 
