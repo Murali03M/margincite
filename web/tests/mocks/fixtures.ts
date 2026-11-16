@@ -192,7 +192,7 @@ export function metrics(over: Partial<Metrics> = {}): Metrics {
 			engines: [{ engine: "claude", percent: 40, mentions: 6, answers: 15 }],
 			reason: null,
 		},
-		visibility: { percent: 50, in_top_10: 2, keywords: 4, reason: null },
+		visibility: { percent: 50, in_top_10: 2, keywords: 4, reason: null, source: "rankings" },
 		organic: {
 			clicks: 1200,
 			impressions: 30000,
@@ -229,7 +229,7 @@ export function emptyMetrics(): Metrics {
 			engines: [],
 			reason: "Run an AI visibility check to see this.",
 		},
-		visibility: { percent: null, in_top_10: null, keywords: 0, reason: "Add target keywords to see this." },
+		visibility: { percent: null, in_top_10: null, keywords: 0, reason: "Add target keywords to see this.", source: "none" },
 		organic: {
 			clicks: null,
 			impressions: null,

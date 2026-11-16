@@ -84,6 +84,11 @@ function mockSettings(initial: Settings, usage: UsageRow[] = []) {
 			state.data = { ...state.data, pagespeed: { key_set: false, source: "none" } };
 			return ok({ deleted: true });
 		}),
+		http.delete("/api/v1/settings/crawler", async ({ request }) => {
+			await record(request.clone());
+			state.data = { ...state.data, crawler: { contact: null, contact_source: "none" } };
+			return ok({ deleted: true });
+		}),
 		http.put("/api/v1/settings/crawler", async ({ request }) => {
 			await record(request.clone());
 			const body = state.calls[state.calls.length - 1].body as { contact: string };
@@ -393,4 +398,64 @@ test("a network failure on save says so in plain words", async () => {
 	await userEvent.click(speed.getByRole("button", { name: "Save PageSpeed key" }));
 	expect(await speed.findByText(/can't be reached/i)).toBeInTheDocument();
 	expect(document.body.textContent).not.toContain(CANARY);
+});
+
+test("Google sign-in shows the redirect address the server gives, not one worked out from this page", async () => {
+	const uri = "https://margincite.example.org/api/v1/oauth/google/callback";
+	mockSettings(settings({ google: { client_id_set: false, client_secret_set: false, source: "none", redirect_uri: uri } }));
+	const writeText = vi.fn().mockResolvedValue(undefined);
+	Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+	renderApp("/settings");
+	const google = within(await screen.findByRole("region", { name: "Google Search Console sign-in" }));
+	expect(google.getByText(uri)).toBeInTheDocument();
+	await userEvent.click(google.getByRole("button", { name: "Copy the redirect address" }));
+	expect(writeText).toHaveBeenCalledWith(uri);
+});
+
+test("a model that differs from the default can be put back with Use default, which sends an empty model", async () => {
+	const state = mockSettings(settings({ providers: [providerOut("claude", { model: "claude-custom", default_model: "claude-base" }), ...settings().providers.slice(1)] }));
+	state.providerReply = () => providerOut("claude", { model: "claude-base", default_model: "claude-base" });
+	renderApp("/settings");
+	const claude = within(await screen.findByRole("region", { name: "Claude" }));
+	expect(within(await screen.findByRole("region", { name: "ChatGPT" })).queryByRole("button", { name: /use default/i })).toBeNull();
+	await userEvent.click(claude.getByRole("button", { name: "Use default model for Claude" }));
+	await waitFor(() => expect(claude.getByLabelText("Claude model")).toHaveValue("claude-base"));
+	expect(state.calls.filter((c) => c.method === "PUT")[0].body).toEqual({ model: "" });
+	expect(claude.queryByRole("button", { name: /use default/i })).toBeNull();
+});
+
+test("a saved crawler contact can be removed after a confirming step; one from the server file cannot", async () => {
+	const state = mockSettings(settingsReady());
+	renderApp("/settings");
+	const crawler = within(await screen.findByRole("region", { name: "Crawler" }));
+	await userEvent.click(crawler.getByRole("button", { name: "Remove crawler contact" }));
+	expect(state.calls.some((c) => c.method === "DELETE")).toBe(false);
+	await userEvent.click(crawler.getByRole("button", { name: "Yes, remove the crawler contact" }));
+	await waitFor(() => expect(crawler.getByLabelText("Contact address")).toHaveValue(""));
+	expect(state.calls.some((c) => c.method === "DELETE" && c.path === "/settings/crawler")).toBe(true);
+	expect(crawler.queryByRole("button", { name: "Remove crawler contact" })).toBeNull();
+});
+
+test("a crawler contact from the server file has no Remove control", async () => {
+	mockSettings(settings({ crawler: { contact: "ops@example.com", contact_source: "environment" } }));
+	renderApp("/settings");
+	const crawler = within(await screen.findByRole("region", { name: "Crawler" }));
+	await crawler.findByLabelText("Contact address");
+	expect(crawler.queryByRole("button", { name: /remove/i })).toBeNull();
+});
+
+test("usage names what each call was for in plain words and keeps an unknown kind as it is", async () => {
+	mockSettings(settings(), [
+		{ source: "pagespeed", kind: "page_test", calls: 1, estimated_cost_usd: null, day: "2026-11-14" },
+		{ source: "dataforseo", kind: "serp", calls: 1, estimated_cost_usd: 0.1, day: "2026-11-14" },
+		{ source: "dataforseo", kind: "keyword_volume", calls: 1, estimated_cost_usd: 0.1, day: "2026-11-14" },
+		{ source: "dataforseo", kind: "keyword_ideas", calls: 1, estimated_cost_usd: 0.1, day: "2026-11-14" },
+		{ source: "dataforseo", kind: "brand_new_kind", calls: 1, estimated_cost_usd: 0.1, day: "2026-11-14" },
+	]);
+	renderApp("/settings");
+	const table = await within(await screen.findByRole("region", { name: "Usage" })).findByRole("table");
+	for (const label of ["Page speed test", "Search result check", "Search volume lookup", "Keyword ideas search", "brand_new_kind"]) {
+		expect(within(table).getByText(label)).toBeInTheDocument();
+	}
+	expect(within(table).queryByText("page_test")).toBeNull();
 });

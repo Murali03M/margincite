@@ -156,7 +156,7 @@ export type Metrics = {
 		engines: { engine: EngineId; percent: number; mentions: number; answers: number }[];
 		reason: string | null;
 	};
-	visibility: { percent: number | null; in_top_10: number | null; keywords: number; reason: string | null };
+	visibility: { percent: number | null; in_top_10: number | null; keywords: number; reason: string | null; source: string };
 	organic: {
 		clicks: number | null;
 		impressions: number | null;
@@ -308,7 +308,13 @@ export type ProviderOut = {
 
 export type Settings = {
 	providers: ProviderOut[];
-	google: { client_id_set: boolean; client_secret_set: boolean; source: SettingSource };
+	google: {
+		client_id_set: boolean;
+		client_secret_set: boolean;
+		source: SettingSource;
+		/** The exact address to register with Google. Missing from an older backend. */
+		redirect_uri?: string;
+	};
 	dataforseo: {
 		login_set: boolean;
 		password_set: boolean;
@@ -366,8 +372,18 @@ export type RankingKeyword = {
 
 export type Rankings = {
 	location: { country: string; language: string; device: Device };
+	/** The last run that stored results. */
 	checked_at: string | null;
+	/** The newest rank run of any outcome, including one that stored nothing. Missing from an older backend. */
+	last_run?: RunState | null;
 	keywords: RankingKeyword[];
+};
+
+export type RunState = {
+	id: string;
+	status: "queued" | "running" | "completed" | "failed";
+	error: string | null;
+	finished_at: string | null;
 };
 
 export type AiOverviewRow = {
@@ -394,3 +410,5 @@ export type SpeedPage = {
 };
 
 export type SpeedReport = { checked_at: string | null; pages: SpeedPage[] };
+
+export type VolumeStatus = { status: "idle" | "queued" | "running" | "failed"; checked_at: string | null; error: string | null };

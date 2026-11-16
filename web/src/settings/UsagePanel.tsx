@@ -17,6 +17,18 @@ export function sourceName(source: string): string {
 	return engine ? engineName(engine.id) : source;
 }
 
+const KINDS: Record<string, string> = {
+	page_test: "Page speed test",
+	serp: "Search result check",
+	keyword_volume: "Search volume lookup",
+	keyword_ideas: "Keyword ideas search",
+};
+
+/** What a kind of call was for, in plain words. A kind this list does not know is shown as the server sent it. */
+export function kindName(kind: string): string {
+	return KINDS[kind] ?? kind;
+}
+
 /** Adds the days up by source and kind. A group with no estimate on any day stays "no estimate", never zero. */
 export function totals(rows: UsageRow[]): Total[] {
 	const groups = new Map<string, Total>();
@@ -31,7 +43,7 @@ export function totals(rows: UsageRow[]): Total[] {
 
 const columns: Column<Total>[] = [
 	{ header: "Source", cell: (row) => <span className="font-medium text-ink">{sourceName(row.source)}</span> },
-	{ header: "Used for", cell: (row) => <span className="break-words">{row.kind}</span> },
+	{ header: "Used for", cell: (row) => <span className="break-words">{kindName(row.kind)}</span> },
 	{ header: "Calls", numeric: true, cell: (row) => formatNumber(row.calls) },
 	{ header: "Estimated cost", numeric: true, cell: (row) => (row.cost === null ? <span className="text-ink-muted">No estimate</span> : formatMoney(row.cost)) },
 ];

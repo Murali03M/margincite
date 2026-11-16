@@ -20,6 +20,7 @@ function ProviderRow({ provider, locked }: { provider: ProviderOut; locked: bool
 	const [problem, setProblem] = useState<string | null>(null);
 
 	const modelChanged = model.trim() !== "" && model.trim() !== provider.model;
+	const usesDefault = provider.model === provider.default_model;
 	const canSave = key.trim() !== "" || modelChanged;
 
 	async function submit(event: FormEvent) {
@@ -34,6 +35,19 @@ function ProviderRow({ provider, locked }: { provider: ProviderOut; locked: bool
 			setProblem(errorMessage(error));
 		} finally {
 			// The mutation keeps the request it sent; drop it so the key is not held in memory.
+			save.reset();
+		}
+	}
+
+	/** An empty model tells the server to go back to its default. */
+	async function useDefault() {
+		try {
+			const saved = await save.mutateAsync({ model: "" });
+			setProblem(null);
+			setModel(saved.model);
+		} catch (error) {
+			setProblem(errorMessage(error));
+		} finally {
 			save.reset();
 		}
 	}
@@ -69,6 +83,11 @@ function ProviderRow({ provider, locked }: { provider: ProviderOut; locked: bool
 					<Button variant="line" compact busy={test.isPending} disabled={!provider.key_set} aria-label={`Test ${name}`} onClick={() => test.mutate()}>
 						Test
 					</Button>
+					{!usesDefault && (
+						<Button variant="line" compact busy={save.isPending} aria-label={`Use default model for ${name}`} onClick={() => void useDefault()}>
+							Use default
+						</Button>
+					)}
 				</div>
 			</form>
 			<Problem error={problem ?? test.error} />

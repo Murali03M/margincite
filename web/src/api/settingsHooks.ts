@@ -80,6 +80,7 @@ export const useRemoveDataForSeo = () => useGroupMutation<void>("/settings/dataf
 export const useSavePageSpeed = () => useGroupMutation<{ api_key: string }>("/settings/pagespeed", "PUT");
 export const useRemovePageSpeed = () => useGroupMutation<void>("/settings/pagespeed", "DELETE");
 export const useSaveCrawler = () => useGroupMutation<{ contact: string }>("/settings/crawler", "PUT");
+export const useRemoveCrawler = () => useGroupMutation<void>("/settings/crawler", "DELETE");
 
 /** Paid and metered calls by day for the last `days` days. */
 export function useUsage(days = 30) {

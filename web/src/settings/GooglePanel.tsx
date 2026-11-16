@@ -9,13 +9,15 @@ import { Panel } from "../ui/Panel";
 import { EXTERNAL_REL } from "../ui/safeLink";
 import { ConfirmRemove, KeyState, Problem } from "./parts";
 
-/** The address Google sends the browser back to. It is on the same address as this app. */
-export function redirectAddress(): string {
-	return `${window.location.origin}/api/v1/oauth/google/callback`;
+/**
+ * The address Google sends the browser back to, as the server gives it. An older backend does not send it,
+ * so then it is worked out from this page's address, which is right only when the app and API share one.
+ */
+export function redirectAddress(google: Settings["google"]): string {
+	return google.redirect_uri || `${window.location.origin}/api/v1/oauth/google/callback`;
 }
 
-function CopyAddress() {
-	const address = redirectAddress();
+function CopyAddress({ address }: { address: string }) {
 	const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
 
 	async function copy() {
@@ -88,7 +90,7 @@ export function GooglePanel({ google, locked }: { google: Settings["google"]; lo
 			</p>
 			<div className="grid gap-2">
 				<h3 className="text-sm font-medium text-ink">Redirect address to register</h3>
-				<CopyAddress />
+				<CopyAddress address={redirectAddress(google)} />
 			</div>
 			<ol aria-label="Steps" className="grid list-decimal gap-1.5 pl-5 text-sm leading-relaxed text-ink-soft">
 				{STEPS.map((step) => (
