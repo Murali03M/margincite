@@ -28,12 +28,11 @@ const ARTICLE_TYPES: [&str; 5] = [
     "TechArticle",
     "ScholarlyArticle",
 ];
-const ORGANIZATION_TYPES: [&str; 5] = [
+const ORGANIZATION_TYPES: [&str; 4] = [
     "Organization",
     "Corporation",
     "LocalBusiness",
     "NGO",
-    "WebSite",
 ];
 /// Nesting deeper than this is ignored, so a crafted block cannot recurse far.
 const MAX_SCHEMA_DEPTH: usize = 12;
@@ -121,6 +120,17 @@ fn outbound_citations(document: &Html, page_url: &Url) -> u32 {
         .count() as u32
 }
 
+/// A type written as a full address (`https://schema.org/Article`) is the
+/// same type as the bare name.
+fn type_name(raw: &str) -> String {
+    let raw = raw.trim();
+    ["https://schema.org/", "http://schema.org/"]
+        .iter()
+        .find_map(|prefix| raw.strip_prefix(prefix))
+        .unwrap_or(raw)
+        .to_string()
+}
+
 /// Every `@type` anywhere in the block: `@graph`, arrays and nested objects.
 fn collect_types(value: &serde_json::Value, depth: usize, out: &mut Vec<String>) {
     if depth > MAX_SCHEMA_DEPTH {
@@ -134,9 +144,9 @@ fn collect_types(value: &serde_json::Value, depth: usize, out: &mut Vec<String>)
         }
         serde_json::Value::Object(map) => {
             match map.get("@type") {
-                Some(serde_json::Value::String(kind)) => out.push(kind.clone()),
+                Some(serde_json::Value::String(kind)) => out.push(type_name(kind)),
                 Some(serde_json::Value::Array(kinds)) => {
-                    out.extend(kinds.iter().filter_map(|k| k.as_str().map(str::to_string)));
+                    out.extend(kinds.iter().filter_map(|k| k.as_str().map(type_name)));
                 }
                 _ => {}
             }
@@ -206,7 +216,12 @@ mod tests {
             r#"{"@type":"WebPage","mainEntity":{"@type":["Thing","NewsArticle"]}}"#,
         ));
         assert!(nested.article_schema);
-        assert!(facts(&ld(r#"{"@type":"WebSite"}"#)).organization_schema);
+        // A site-search block alone does not say who runs the site.
+        assert!(!facts(&ld(r#"{"@type":"WebSite"}"#)).organization_schema);
+        let addresses = facts(&ld(
+            r#"[{"@type":"https://schema.org/Article"},{"@type":["http://schema.org/Organization"]},{"@type":"https://schema.org/FAQPage"}]"#,
+        ));
+        assert!(addresses.article_schema && addresses.organization_schema && addresses.faq_schema);
         let none = facts("<p>none</p>");
         assert!(!none.faq_schema && !none.article_schema && !none.organization_schema);
     }
