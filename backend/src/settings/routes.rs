@@ -403,7 +403,7 @@ struct GoogleBody {
 
 async fn google_state(state: &AppState, ws: Uuid) -> Reply<GoogleOut> {
     let saved = resolve::load(&state.pool, &state.config, ws).await?;
-    Ok(Json(Envelope::ok(google_out(&saved, &state))))
+    Ok(Json(Envelope::ok(google_out(&saved, state))))
 }
 
 async fn put_google(
