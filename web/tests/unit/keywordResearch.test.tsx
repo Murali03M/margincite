@@ -119,6 +119,18 @@ test("ideas need a seed, say when there are none, and show the server's refusals
 	expect(within(message).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
 });
 
+test("the seed field stops at the 80 characters the server accepts, and a bad seed gets no Settings link", async () => {
+	const state = mock([keyword()]);
+	state.ideaReply = () => fail(422, "Enter a seed of 1 to 80 characters.") as unknown as Response;
+	renderApp("/sites/s1/keywords");
+	const panel = within(await screen.findByRole("region", { name: "Find keyword ideas" }));
+	expect(panel.getByLabelText("Seed keyword")).toHaveAttribute("maxlength", "80");
+	await userEvent.type(panel.getByLabelText("Seed keyword"), "maps");
+	await userEvent.click(panel.getByRole("button", { name: "Find ideas" }));
+	expect(await panel.findByText("Enter a seed of 1 to 80 characters.")).toBeInTheDocument();
+	expect(panel.queryByRole("link", { name: "Settings" })).toBeNull();
+});
+
 test("adding an idea that the server refuses shows why and keeps the Add button", async () => {
 	mock([], [idea()]);
 	server.use(http.post("/api/v1/sites/s1/keywords", () => fail(422, "You can track up to 50 keywords.")));

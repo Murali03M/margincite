@@ -222,6 +222,62 @@ test("Check now shows the server's refusal, with a link to Settings when credent
 	expect(screen.queryByRole("progressbar")).toBeNull();
 });
 
+test("a 422 that does not mention Settings has no Settings link", async () => {
+	const state = mockRankings(rankings());
+	state.onPost = () => fail(422, "Add at least one keyword before checking rankings.");
+	renderApp("/sites/s1/rankings");
+	await userEvent.click(await screen.findByRole("button", { name: "Check now" }));
+	const alert = await screen.findByRole("alert");
+	expect(alert).toHaveTextContent("Add at least one keyword before checking rankings.");
+	expect(within(alert).queryByRole("link", { name: "Settings" })).toBeNull();
+});
+
+const RUN_BEFORE = { id: "r1", status: "completed" as const, error: null, finished_at: "2026-11-14T08:00:00Z" };
+
+test("a run that failed ends the watch at once and its error is shown as the reason", async () => {
+	const state = mockRankings(rankings({ last_run: RUN_BEFORE }));
+	state.onPost = () => {
+		state.data = rankings({ last_run: { id: "r2", status: "failed", error: "DataForSEO says the account is out of credit.", finished_at: "2026-11-15T08:00:00Z" } });
+		return undefined;
+	};
+	renderRankings(20);
+	await userEvent.click(await screen.findByRole("button", { name: "Check now" }));
+	expect(await screen.findByText(/DataForSEO says the account is out of credit\./)).toBeInTheDocument();
+	expect(screen.queryByRole("progressbar", { name: "Check in progress" })).toBeNull();
+	expect(screen.getByRole("button", { name: "Check now" })).toBeEnabled();
+	expect(screen.queryByText(/taking longer than usual/i)).toBeNull();
+});
+
+test("the run that was there before the click does not end the watch, a queued new run does not either, a finished new one does", async () => {
+	const state = mockRankings(rankings({ last_run: RUN_BEFORE }));
+	renderRankings(20);
+	await userEvent.click(await screen.findByRole("button", { name: "Check now" }));
+	await vi.waitFor(() => expect(state.gets).toBeGreaterThanOrEqual(4));
+	expect(screen.getByRole("progressbar", { name: "Check in progress" })).toBeInTheDocument();
+
+	state.data = rankings({ last_run: { id: "r2", status: "running", error: null, finished_at: null } });
+	const seen = state.gets;
+	await vi.waitFor(() => expect(state.gets).toBeGreaterThanOrEqual(seen + 3));
+	expect(screen.getByRole("progressbar", { name: "Check in progress" })).toBeInTheDocument();
+
+	state.data = rankings({ last_run: { id: "r2", status: "completed", error: null, finished_at: "2026-11-15T08:01:00Z" } });
+	await vi.waitFor(() => expect(screen.queryByRole("progressbar", { name: "Check in progress" })).toBeNull());
+	expect(screen.getByRole("button", { name: "Check now" })).toBeEnabled();
+	expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("without last_run an older backend is still followed by the check date", async () => {
+	const state = mockRankings(rankings());
+	state.onPost = () => {
+		state.data = rankings({ checked_at: "2026-11-15T08:00:00Z" });
+		return undefined;
+	};
+	renderRankings(20);
+	await userEvent.click(await screen.findByRole("button", { name: "Check now" }));
+	expect(await screen.findByText(/15 Nov 2026/)).toBeInTheDocument();
+	expect(screen.queryByRole("progressbar", { name: "Check in progress" })).toBeNull();
+});
+
 test("Check now says when the daily limit is reached", async () => {
 	const state = mockRankings(rankings());
 	state.onPost = () => fail(429, "You have used all 5 manual checks for today.");

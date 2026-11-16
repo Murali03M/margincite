@@ -12,6 +12,8 @@ import { formatMoney, formatNumber, titleCase } from "../ui/format";
 import { Table, type Column } from "../ui/Table";
 
 const NONE = "–";
+/** The longest seed the server accepts. */
+const SEED_MAX = 80;
 
 function IdeaTable({ ideas, taken, siteId }: { ideas: KeywordIdea[]; taken: Set<string>; siteId: string }) {
 	const add = useAddKeyword(siteId);
@@ -89,7 +91,7 @@ export function IdeasPanel({ siteId, keywords }: { siteId: string; keywords: Key
 				day), and nothing is saved until you press Add.
 			</p>
 			<form onSubmit={(event) => void submit(event)} noValidate className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-				<Field label="Seed keyword" value={seed} maxLength={100} autoComplete="off" error={problem} onChange={(event) => setSeed(event.target.value)} />
+				<Field label="Seed keyword" value={seed} maxLength={SEED_MAX} autoComplete="off" error={problem} onChange={(event) => setSeed(event.target.value)} />
 				<Button type="submit" busy={find.isPending}>
 					{find.isPending ? "Finding…" : "Find ideas"}
 				</Button>

@@ -82,7 +82,7 @@ export function RankingsPage({ pollMs }: { pollMs?: number }) {
 	const check = useCheckRankings(id);
 	const refresh = useRefreshComputed(id);
 	const [openId, setOpenId] = useState<string | null>(null);
-	useWatchEnd(watch, rankings.data?.checked_at, refresh);
+	useWatchEnd(watch, rankings.data?.checked_at, refresh, rankings.data?.last_run);
 
 	if (settings.isPending) return <Loading label="Loading the settings…" />;
 	if (settings.isError) return <ErrorState message={errorMessage(settings.error)} onRetry={() => void settings.refetch()} />;
@@ -112,7 +112,7 @@ export function RankingsPage({ pollMs }: { pollMs?: number }) {
 					of the results on that day and can differ from what one person sees.
 				</p>
 			</div>
-			<CheckControl label="Check now" working="Checking your keywords" start={() => check.mutateAsync()} watch={watch} checkedAt={data.checked_at} />
+			<CheckControl label="Check now" working="Checking your keywords" start={() => check.mutateAsync()} watch={watch} checkedAt={data.checked_at} lastRun={data.last_run} />
 			{data.keywords.length === 0 ? (
 				<Empty title="No keywords to track yet" action={<ButtonLink to={`/sites/${id}/keywords`}>Add keywords</ButtonLink>}>
 					Add the searches you want to be found for, then check them here.

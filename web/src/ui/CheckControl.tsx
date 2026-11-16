@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, errorMessage } from "../api/client";
 import type { CheckWatch } from "../api/checkWatch";
+import type { RunState } from "../api/types";
 import { Button } from "./Button";
+import { mentionsSettings } from "./Missing";
 
 type Props = {
 	/** The button's words, for example "Check now". */
@@ -14,14 +16,16 @@ type Props = {
 	watch: CheckWatch;
 	/** The `checked_at` the screen shows now. */
 	checkedAt: string | null | undefined;
+	/** The newest run the screen shows, when the API sends one. A run that ends after the click ends the watch. */
+	lastRun?: RunState | null;
 };
 
 /**
  * "Check now" for something that runs in the background. The API gives no progress figure, so the
  * screen shows that it is working until the data's check date changes. A 409 means a check is
- * already running, so it is followed too. A 422 links to Settings, where the missing credentials go.
+ * already running, so it is followed too. A 422 links to Settings only when its message says to go there.
  */
-export function CheckControl({ label, working, start, watch, checkedAt }: Props) {
+export function CheckControl({ label, working, start, watch, checkedAt, lastRun }: Props) {
 	const [starting, setStarting] = useState(false);
 	const [problem, setProblem] = useState<{ message: string; status: number } | null>(null);
 
@@ -30,10 +34,10 @@ export function CheckControl({ label, working, start, watch, checkedAt }: Props)
 		setStarting(true);
 		try {
 			await start();
-			watch.begin(checkedAt);
+			watch.begin(checkedAt, lastRun);
 		} catch (error) {
 			const status = error instanceof ApiError ? error.status : 0;
-			if (status === 409) watch.begin(checkedAt);
+			if (status === 409) watch.begin(checkedAt, lastRun);
 			setProblem({ message: errorMessage(error), status });
 		} finally {
 			setStarting(false);
@@ -50,7 +54,7 @@ export function CheckControl({ label, working, start, watch, checkedAt }: Props)
 			{problem && (
 				<p role="alert" className="notice">
 					{problem.message}
-					{problem.status === 422 && (
+					{problem.status === 422 && mentionsSettings(problem.message) && (
 						<>
 							{" "}
 							<Link to="/settings" className="font-medium text-ink">
@@ -58,6 +62,11 @@ export function CheckControl({ label, working, start, watch, checkedAt }: Props)
 							</Link>
 						</>
 					)}
+				</p>
+			)}
+			{watch.failure && (
+				<p role="alert" className="notice">
+					The check stopped: {watch.failure}
 				</p>
 			)}
 			{watch.watching && (
