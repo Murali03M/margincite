@@ -36,10 +36,13 @@ pub const ENGINE_SETTINGS: &[(&str, &str)] = &[
     ("XAI_API_KEY", "xai-secret-KEY-555"),
 ];
 
+/// An address that nothing listens on (the discard port).
+pub const DEAD_BASE: &str = "http://127.0.0.1:9";
+
 /// Engine addresses that nothing listens on, so a test that forgets to mock
 /// an engine fails instead of reaching a real service.
 pub fn dead_engine_bases() -> EngineBases {
-    let dead = "http://127.0.0.1:9".to_string();
+    let dead = DEAD_BASE.to_string();
     EngineBases {
         claude: dead.clone(),
         openai: dead.clone(),
@@ -122,6 +125,11 @@ async fn spawn(
     let addr = listener.local_addr().expect("local addr");
     let mut state =
         AppState::new(pool, config).with_engines(&engines, std::time::Duration::from_secs(10));
+    // Nothing listens here, so a test that forgets to mock a paid or
+    // third-party service fails instead of reaching the real one.
+    state = state
+        .with_dataforseo(DEAD_BASE)
+        .with_pagespeed(DEAD_BASE);
     if let Some(hosts) = hosts {
         state = state.with_google(hosts);
     }
