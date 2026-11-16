@@ -1,16 +1,16 @@
 use std::sync::Arc;
 
-use margincite::ai::run::{AiRunJob, KIND as AI_KIND};
+use margincite::ai::run::AiRunJob;
 use margincite::config::Config;
 use margincite::crawl::client::{CrawlClient, Network};
 use margincite::crawl::render::{ChromeRenderer, NoRenderer, Renderer};
 use margincite::crawl::runner::{CrawlDeps, CrawlJob, CrawlSettings};
 use margincite::integrations::bing::sync::BingSyncJob;
 use margincite::integrations::google::sync::GoogleSyncJob;
-use margincite::jobs::queue::Lane;
+use margincite::jobs::lanes::lanes;
 use margincite::jobs::worker::{self, JobHandler, Timing};
 use margincite::keywords::volumes::KeywordVolumesJob;
-use margincite::rankings::run::{RankRunJob, KIND as RANK_KIND};
+use margincite::rankings::run::RankRunJob;
 use margincite::speed::run::SpeedRunJob;
 use margincite::{service, AppState};
 use tokio_util::sync::CancellationToken;
@@ -94,8 +94,9 @@ async fn renderer_for(state: &AppState) -> Arc<dyn Renderer> {
     }
 }
 
-/// AI runs and rank runs take minutes, so each gets a worker loop of its own and
-/// crawls and syncs never wait behind them.
+/// AI runs, rank runs, and page speed and search volume checks wait on slow
+/// outside services for minutes, so each group gets a worker loop of its own
+/// (see `jobs::lanes`) and crawls and syncs never wait behind them.
 async fn run_workers(state: AppState, shutdown: CancellationToken) {
     let renderer = renderer_for(&state).await;
     let deps = CrawlDeps {
@@ -138,11 +139,7 @@ async fn run_workers(state: AppState, shutdown: CancellationToken) {
             state.engines.clone(),
         )),
     ];
-    let lanes = [
-        Lane::Only(&[AI_KIND]),
-        Lane::Only(&[RANK_KIND]),
-        Lane::Except(&[AI_KIND, RANK_KIND]),
-    ];
+    let lanes = lanes();
     let loops = lanes.map(|lane| {
         worker::run_lane(
             state.pool.clone(),
@@ -152,6 +149,6 @@ async fn run_workers(state: AppState, shutdown: CancellationToken) {
             shutdown.clone(),
         )
     });
-    let [ai, rank, general] = loops;
-    tokio::join!(ai, rank, general);
+    let [ai, rank, checks, general] = loops;
+    tokio::join!(ai, rank, checks, general);
 }
