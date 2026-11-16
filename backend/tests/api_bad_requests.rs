@@ -70,3 +70,83 @@ async fn a_body_that_is_not_json_uses_the_envelope(pool: PgPool) {
     let body: Value = response.json().await.unwrap_or(Value::Null);
     assert_plain_422(status, &body, "not json");
 }
+
+const MARK: &str = "abc-secret-marker";
+const NO_SUCH_ID: &str = "00000000-0000-4000-8000-000000000001";
+
+/// Every body an older endpoint reads, sent with a field of the wrong type.
+#[sqlx::test]
+async fn older_endpoints_answer_a_body_of_the_wrong_type_in_the_envelope(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    let site = w.site_id;
+    let cases: Vec<(Method, String, Value)> = vec![
+        (
+            Method::POST,
+            "/api/v1/sites".into(),
+            json!({ "url": [MARK] }),
+        ),
+        (
+            Method::POST,
+            format!("/api/v1/sites/{site}/keywords"),
+            json!({ "keyword": [MARK] }),
+        ),
+        (
+            Method::PATCH,
+            format!("/api/v1/keywords/{NO_SUCH_ID}"),
+            json!({ "target_url": [MARK] }),
+        ),
+        (
+            Method::PUT,
+            format!("/api/v1/sites/{site}/ai/settings"),
+            json!({ "brand_name": [MARK] }),
+        ),
+        (
+            Method::POST,
+            format!("/api/v1/sites/{site}/ai/prompts"),
+            json!({ "text": [MARK] }),
+        ),
+        (
+            Method::PUT,
+            format!("/api/v1/sites/{site}/integrations/bing"),
+            json!({ "api_key": [MARK] }),
+        ),
+        (
+            Method::PUT,
+            format!("/api/v1/sites/{site}/integrations/google"),
+            json!({ "property": [MARK] }),
+        ),
+        (
+            Method::PATCH,
+            format!("/api/v1/suggestions/{NO_SUCH_ID}"),
+            json!({ "status": [MARK] }),
+        ),
+    ];
+    for (method, path, body) in cases {
+        let (status, answer) = w
+            .send("test-token", method.clone(), &path, Some(body))
+            .await;
+        assert_eq!(status, 422, "{method} {path}: {answer}");
+        assert_plain_422(status, &answer, MARK);
+    }
+}
+
+/// Every list that takes a page number, sent one that is not a number.
+#[sqlx::test]
+async fn older_lists_answer_a_page_that_is_not_a_number_in_the_envelope(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    let site = w.site_id;
+    let paths = [
+        format!("/api/v1/crawls/{NO_SUCH_ID}/pages"),
+        format!("/api/v1/sites/{site}/ai/runs"),
+        format!("/api/v1/sites/{site}/suggestions"),
+        format!("/api/v1/suggestions/{NO_SUCH_ID}"),
+        format!("/api/v1/sites/{site}/search/queries"),
+        format!("/api/v1/sites/{site}/search/pages"),
+        format!("/api/v1/sites/{site}/backlinks"),
+    ];
+    for path in paths {
+        let (status, answer) = w.get(&format!("{path}?page={MARK}")).await;
+        assert_eq!(status, 422, "{path}: {answer}");
+        assert_plain_422(status, &answer, MARK);
+    }
+}

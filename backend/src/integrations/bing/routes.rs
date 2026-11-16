@@ -1,7 +1,7 @@
 //! Bing Webmaster Tools endpoints. Everything needs a bearer token and a site
 //! in the caller's own workspace.
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -17,6 +17,7 @@ use crate::auth::Principal;
 use crate::crawl::routes::paging;
 use crate::envelope::{Envelope, Meta};
 use crate::error::AppError;
+use crate::request::{Body, Params};
 use crate::secrets::Secrets;
 use crate::sites::repo as sites;
 use crate::AppState;
@@ -154,7 +155,7 @@ async fn connect(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Json(body): Json<Connect>,
+    Body(body): Body<Connect>,
 ) -> Result<Json<Envelope<Status>>, AppError> {
     let ws = principal.workspace_id;
     let site = sites::get(&state.pool, ws, site_id).await?;
@@ -247,7 +248,7 @@ async fn backlinks(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Query(query): Query<PageQuery>,
+    Params(query): Params<PageQuery>,
 ) -> Result<Json<Envelope<Vec<TargetOut>>>, AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;
@@ -278,7 +279,7 @@ async fn sources(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Query(query): Query<SourcesQuery>,
+    Params(query): Params<SourcesQuery>,
 ) -> Result<Json<Envelope<Vec<SourceOut>>>, AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;

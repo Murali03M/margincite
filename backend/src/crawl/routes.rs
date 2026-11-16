@@ -1,4 +1,4 @@
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
@@ -11,6 +11,7 @@ use crate::auth::Principal;
 use crate::envelope::{Envelope, Meta};
 use crate::error::AppError;
 use crate::jobs::queue;
+use crate::request::Params;
 use crate::AppState;
 
 const DAILY_CRAWLS: i64 = 10;
@@ -89,7 +90,7 @@ async fn list_crawls(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Query(query): Query<PageQuery>,
+    Params(query): Params<PageQuery>,
 ) -> Result<Json<Envelope<Vec<repo::Crawl>>>, AppError> {
     crate::sites::repo::get(&state.pool, principal.workspace_id, site_id).await?;
     let (page, limit) = page_of(&query);
@@ -117,7 +118,7 @@ async fn list_pages(
     State(state): State<AppState>,
     principal: Principal,
     Path(id): Path<Uuid>,
-    Query(query): Query<PageQuery>,
+    Params(query): Params<PageQuery>,
 ) -> Result<Json<Envelope<Vec<repo::PageSummary>>>, AppError> {
     repo::get_crawl(&state.pool, principal.workspace_id, id).await?;
     let (page, limit) = page_of(&query);

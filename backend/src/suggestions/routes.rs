@@ -1,4 +1,4 @@
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,7 @@ use crate::crawl::repo::{self as crawls, Crawl};
 use crate::crawl::routes::paging;
 use crate::envelope::{Envelope, Meta};
 use crate::error::AppError;
+use crate::request::{Body, Params};
 use crate::sites::repo::{self as sites, Site};
 use crate::AppState;
 
@@ -102,7 +103,7 @@ async fn list_suggestions(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Query(query): Query<ListQuery>,
+    Params(query): Params<ListQuery>,
 ) -> Result<Json<Envelope<Vec<SuggestionOut>>>, AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;
@@ -213,7 +214,7 @@ async fn get_suggestion(
     State(state): State<AppState>,
     principal: Principal,
     Path(id): Path<Uuid>,
-    Query(query): Query<ItemsQuery>,
+    Params(query): Params<ItemsQuery>,
 ) -> Result<Json<Envelope<SuggestionDetail>>, AppError> {
     let ws = principal.workspace_id;
     let row = repo::get(&state.pool, ws, id).await?;
@@ -245,7 +246,7 @@ async fn set_status(
     State(state): State<AppState>,
     principal: Principal,
     Path(id): Path<Uuid>,
-    Json(body): Json<StatusBody>,
+    Body(body): Body<StatusBody>,
 ) -> Result<Json<Envelope<Changed>>, AppError> {
     let status = Status::parse(&body.status)
         .ok_or_else(|| AppError::Invalid("status must be open, done or dismissed.".into()))?;
@@ -364,7 +365,11 @@ async fn list_checks(
                 title: def.title,
                 category: def.category,
                 status,
-                open: if status == CheckStatus::NotRun { 0 } else { open },
+                open: if status == CheckStatus::NotRun {
+                    0
+                } else {
+                    open
+                },
                 reason: missing,
             }
         })

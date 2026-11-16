@@ -21,6 +21,7 @@ use crate::config::GoogleCredentials;
 use crate::crawl::routes::paging;
 use crate::envelope::{Envelope, Meta};
 use crate::error::AppError;
+use crate::request::{Body, Params};
 use crate::secrets::Secrets;
 use crate::sites::repo as sites;
 use crate::AppState;
@@ -365,7 +366,7 @@ async fn choose_property(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Json(body): Json<ChooseProperty>,
+    Body(body): Body<ChooseProperty>,
 ) -> Result<Json<Envelope<Status>>, AppError> {
     let ws = principal.workspace_id;
     let site = sites::get(&state.pool, ws, site_id).await?;
@@ -442,7 +443,7 @@ async fn queries(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Query(query): Query<QueriesQuery>,
+    Params(query): Params<QueriesQuery>,
 ) -> Result<Json<Envelope<Vec<QueryRowOut>>>, AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;
@@ -462,7 +463,7 @@ async fn pages(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Query(query): Query<PagesQuery>,
+    Params(query): Params<PagesQuery>,
 ) -> Result<Json<Envelope<Vec<PageRowOut>>>, AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;

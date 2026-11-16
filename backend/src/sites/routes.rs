@@ -175,7 +175,7 @@ async fn list_sites(
 async fn create_site(
     State(state): State<AppState>,
     principal: Principal,
-    Json(body): Json<CreateSite>,
+    Body(body): Body<CreateSite>,
 ) -> Result<(StatusCode, Json<Envelope<CreatedSite>>), AppError> {
     let scope = SiteScope::parse(&body.url).map_err(|err| AppError::Invalid(err.to_string()))?;
     if repo::count(&state.pool, principal.workspace_id).await? >= MAX_SITES {

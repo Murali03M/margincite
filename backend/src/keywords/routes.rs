@@ -17,6 +17,7 @@ use crate::envelope::Envelope;
 use crate::error::AppError;
 use crate::integrations::google::search::{self, SearchNumbers};
 use crate::integrations::google::sync::refresh_checks;
+use crate::request::Body;
 use crate::sites::repo::{self as sites, Site};
 use crate::sites::scope::SiteScope;
 use crate::AppState;
@@ -147,7 +148,7 @@ async fn create_keyword(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Json(body): Json<CreateKeyword>,
+    Body(body): Body<CreateKeyword>,
 ) -> Result<(StatusCode, Json<Envelope<KeywordOut>>), AppError> {
     let ws = principal.workspace_id;
     let site = sites::get(&state.pool, ws, site_id).await?;
@@ -170,7 +171,7 @@ async fn update_keyword(
     State(state): State<AppState>,
     principal: Principal,
     Path(id): Path<Uuid>,
-    Json(body): Json<UpdateKeyword>,
+    Body(body): Body<UpdateKeyword>,
 ) -> Result<Json<Envelope<KeywordOut>>, AppError> {
     let ws = principal.workspace_id;
     let existing = repo::get(&state.pool, ws, id).await?;

@@ -1,7 +1,7 @@
 //! AI visibility endpoints. Everything needs a bearer token and a site (or a
 //! run, answer or question) in the caller's own workspace.
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
@@ -19,6 +19,7 @@ use crate::crawl::routes::paging;
 use crate::envelope::{Envelope, Meta};
 use crate::error::AppError;
 use crate::keywords::repo as keywords;
+use crate::request::{Body, Params};
 use crate::sites::repo as sites;
 use crate::AppState;
 
@@ -160,7 +161,7 @@ async fn put_settings(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Json(body): Json<SettingsBody>,
+    Body(body): Body<SettingsBody>,
 ) -> Result<Json<Envelope<Settings>>, AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;
@@ -192,7 +193,7 @@ async fn create_prompt(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Json(body): Json<PromptBody>,
+    Body(body): Body<PromptBody>,
 ) -> Result<(StatusCode, Json<Envelope<Prompt>>), AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;
@@ -336,7 +337,7 @@ async fn list_runs(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Query(query): Query<PageQuery>,
+    Params(query): Params<PageQuery>,
 ) -> Result<Json<Envelope<Vec<Run>>>, AppError> {
     let ws = principal.workspace_id;
     sites::get(&state.pool, ws, site_id).await?;
