@@ -127,9 +127,7 @@ async fn spawn(
         AppState::new(pool, config).with_engines(&engines, std::time::Duration::from_secs(10));
     // Nothing listens here, so a test that forgets to mock a paid or
     // third-party service fails instead of reaching the real one.
-    state = state
-        .with_dataforseo(DEAD_BASE)
-        .with_pagespeed(DEAD_BASE);
+    state = state.with_dataforseo(DEAD_BASE).with_pagespeed(DEAD_BASE);
     if let Some(hosts) = hosts {
         state = state.with_google(hosts);
     }

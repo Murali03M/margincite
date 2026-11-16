@@ -28,12 +28,7 @@ const ARTICLE_TYPES: [&str; 5] = [
     "TechArticle",
     "ScholarlyArticle",
 ];
-const ORGANIZATION_TYPES: [&str; 4] = [
-    "Organization",
-    "Corporation",
-    "LocalBusiness",
-    "NGO",
-];
+const ORGANIZATION_TYPES: [&str; 4] = ["Organization", "Corporation", "LocalBusiness", "NGO"];
 /// Nesting deeper than this is ignored, so a crafted block cannot recurse far.
 const MAX_SCHEMA_DEPTH: usize = 12;
 
