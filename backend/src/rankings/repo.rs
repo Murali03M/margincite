@@ -321,6 +321,35 @@ pub async fn recent(
     Ok(grouped)
 }
 
+/// How the site's newest run of any outcome stands. `error` is a plain
+/// sentence stored by the run itself, never a provider's own words.
+#[derive(Debug, serde::Serialize, sqlx::FromRow)]
+pub struct LastRun {
+    pub id: Uuid,
+    pub status: String,
+    pub error: Option<String>,
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub finished_at: Option<OffsetDateTime>,
+}
+
+/// The newest run of the site, including one that stored nothing.
+pub async fn last_run(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+) -> Result<Option<LastRun>, AppError> {
+    sqlx::query_as(
+        "SELECT id, status, error, finished_at FROM rank_runs
+         WHERE workspace_id = $1 AND site_id = $2
+         ORDER BY created_at DESC, id LIMIT 1",
+    )
+    .bind(workspace_id)
+    .bind(site_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(internal)
+}
+
 /// When the newest finished run that stored anything here finished. A run
 /// still going has not finished, so a screen waiting for this to change waits
 /// for the whole run.

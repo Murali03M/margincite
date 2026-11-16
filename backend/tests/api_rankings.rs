@@ -448,3 +448,86 @@ async fn site_settings_start_the_schedule_but_never_bring_a_waiting_run_closer(p
     w.set_site(json!({ "track_rankings": false })).await;
     assert_eq!(w.queued_rank_jobs().await, 0);
 }
+
+async fn seed_run(w: &GoogleWorld, status: &str, error: Option<&str>, days_ago: i32) -> Uuid {
+    let id = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO rank_runs (id, workspace_id, site_id, status, trigger, error, finished_at,
+                                created_at)
+         VALUES ($1, $2, $3, $4, 'manual', $5,
+                 CASE WHEN $4 IN ('completed', 'failed')
+                      THEN now() - make_interval(days => $6) END,
+                 now() - make_interval(days => $6))",
+    )
+    .bind(id)
+    .bind(w.workspace_id)
+    .bind(w.site_id)
+    .bind(status)
+    .bind(error)
+    .bind(days_ago)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    id
+}
+
+#[sqlx::test]
+async fn a_site_never_checked_has_no_last_run(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    let (status, body) = w.get(&w.rank_path("")).await;
+    assert_eq!(status, 200, "{body}");
+    assert!(body["data"]["last_run"].is_null());
+    assert!(body["data"]["checked_at"].is_null());
+}
+
+#[sqlx::test]
+async fn the_last_run_is_the_newest_of_any_outcome_and_checked_at_keeps_its_meaning(
+    pool: PgPool,
+) {
+    let w = world_with_login(pool, &["a"]).await;
+    let old = seed_run(&w, "completed", None, 3).await;
+    sqlx::query("INSERT INTO rank_checks (id, workspace_id, site_id, run_id, keyword_id, keyword, country, language, device, ai_overview) SELECT gen_random_uuid(), $1, $2, $3, id, 'a', 'US', 'en', 'desktop', 'absent' FROM site_keywords WHERE site_id = $2")
+        .bind(w.workspace_id)
+        .bind(w.site_id)
+        .bind(old)
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    let (_, before) = w.get(&w.rank_path("")).await;
+    let failed = seed_run(
+        &w,
+        "failed",
+        Some("DataForSEO refused the login. Check it in Settings."),
+        1,
+    )
+    .await;
+    let (_, after) = w.get(&w.rank_path("")).await;
+    let last = &after["data"]["last_run"];
+    assert_eq!(last["id"], failed.to_string());
+    assert_eq!(last["status"], "failed");
+    assert_eq!(
+        last["error"],
+        "DataForSEO refused the login. Check it in Settings."
+    );
+    assert!(last["finished_at"].is_string());
+    assert!(!before["data"]["checked_at"].is_null());
+    assert_eq!(before["data"]["checked_at"], after["data"]["checked_at"]);
+}
+
+#[sqlx::test]
+async fn a_queued_or_running_run_has_no_finish_time_or_error(pool: PgPool) {
+    let w = world_with_login(pool, &["a"]).await;
+    let (status, _) = w.post(&w.rank_path("/check")).await;
+    assert_eq!(status, 202);
+    let (_, body) = w.get(&w.rank_path("")).await;
+    let last = &body["data"]["last_run"];
+    assert_eq!(last["id"], w.latest_run_id().await.to_string());
+    assert_eq!(last["status"], "queued");
+    assert!(last["error"].is_null() && last["finished_at"].is_null());
+    sqlx::query("UPDATE rank_runs SET status = 'running'")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    let (_, body) = w.get(&w.rank_path("")).await;
+    assert_eq!(body["data"]["last_run"]["status"], "running");
+}

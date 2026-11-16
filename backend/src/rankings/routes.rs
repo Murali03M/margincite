@@ -52,6 +52,9 @@ struct Rankings {
     /// When the newest finished check at this location finished.
     #[serde(with = "time::serde::rfc3339::option")]
     checked_at: Option<OffsetDateTime>,
+    /// The site's newest run of any outcome, `null` when there never was one.
+    /// Its status is `queued`, `running`, `completed` or `failed`.
+    last_run: Option<repo::LastRun>,
     keywords: Vec<KeywordRanking>,
 }
 
@@ -77,6 +80,7 @@ async fn rankings(
     Ok(Json(Envelope::ok(Rankings {
         checked_at: repo::finished_at(&state.pool, ws, site_id, &place).await?,
         location: place,
+        last_run: repo::last_run(&state.pool, ws, site_id).await?,
         keywords,
     })))
 }
