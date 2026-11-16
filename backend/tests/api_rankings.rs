@@ -481,9 +481,7 @@ async fn a_site_never_checked_has_no_last_run(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn the_last_run_is_the_newest_of_any_outcome_and_checked_at_keeps_its_meaning(
-    pool: PgPool,
-) {
+async fn the_last_run_is_the_newest_of_any_outcome_and_checked_at_keeps_its_meaning(pool: PgPool) {
     let w = world_with_login(pool, &["a"]).await;
     let old = seed_run(&w, "completed", None, 3).await;
     sqlx::query("INSERT INTO rank_checks (id, workspace_id, site_id, run_id, keyword_id, keyword, country, language, device, ai_overview) SELECT gen_random_uuid(), $1, $2, $3, id, 'a', 'US', 'en', 'desktop', 'absent' FROM site_keywords WHERE site_id = $2")
