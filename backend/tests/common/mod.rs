@@ -169,6 +169,9 @@ pub mod ai;
 pub mod rankings;
 
 #[allow(dead_code)]
+pub mod settings;
+
+#[allow(dead_code)]
 pub mod speed;
 
 #[allow(dead_code)]
