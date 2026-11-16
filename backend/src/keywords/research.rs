@@ -4,19 +4,20 @@
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::repo;
+use super::volume_state;
 use super::volumes::{self, USAGE_SOURCE};
 use crate::auth::Principal;
 use crate::envelope::Envelope;
 use crate::error::AppError;
-use crate::request::Body;
 use crate::integrations::dataforseo::keywords::{fits, KeywordMetrics};
 use crate::integrations::dataforseo::{locations, pricing, Credentials};
+use crate::request::Body;
 use crate::settings::resolve;
 use crate::sites::repo as sites;
 use crate::AppState;
@@ -27,7 +28,10 @@ const IDEAS_KIND: &str = "keyword_ideas";
 
 pub fn routes() -> Router<AppState> {
     Router::new()
-        .route("/api/v1/sites/{id}/keywords/volumes", post(refresh_volumes))
+        .route(
+            "/api/v1/sites/{id}/keywords/volumes",
+            get(volume_status).post(refresh_volumes),
+        )
         .route("/api/v1/sites/{id}/keywords/ideas", post(find_ideas))
 }
 
@@ -56,13 +60,38 @@ async fn refresh_volumes(
             "Add at least one keyword before refreshing search volume.".into(),
         ));
     }
-    volumes::enqueue(&state.pool, ws, site_id)
-        .await
-        .map_err(AppError::Internal)?;
+    start_refresh(&state, ws, site_id).await?;
     Ok((
         StatusCode::ACCEPTED,
         Json(Envelope::ok(Queued { queued: true })),
     ))
+}
+
+/// Reserves one of the site's refreshes for today and queues it. When one was
+/// already waiting nothing new is paid for, so the reservation is given back.
+async fn start_refresh(state: &AppState, ws: Uuid, site_id: Uuid) -> Result<(), AppError> {
+    let reservation = volume_state::reserve(&state.pool, ws, site_id).await?;
+    match volumes::enqueue(&state.pool, ws, site_id).await {
+        Ok(true) => volume_state::clear_failure(&state.pool, ws, site_id).await,
+        Ok(false) => volume_state::give_back(&state.pool, reservation).await,
+        Err(err) => {
+            volume_state::give_back(&state.pool, reservation).await;
+            return Err(AppError::Internal(err));
+        }
+    }
+    Ok(())
+}
+
+async fn volume_status(
+    State(state): State<AppState>,
+    principal: Principal,
+    Path(site_id): Path<Uuid>,
+) -> Result<Json<Envelope<volume_state::Status>>, AppError> {
+    let ws = principal.workspace_id;
+    sites::get(&state.pool, ws, site_id).await?;
+    Ok(Json(Envelope::ok(
+        volume_state::status(&state.pool, ws, site_id).await?,
+    )))
 }
 
 #[derive(Deserialize)]

@@ -1,7 +1,7 @@
 //! Google Ads keyword data through DataForSEO: search volume for a list of
 //! keywords, and keyword ideas for a seed.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use super::client::{Credentials, DataForSeoClient, DataForSeoError};
@@ -18,7 +18,7 @@ const MAX_KEEP_CHARS: usize = 200;
 
 /// What the Google Ads data says about one keyword. Anything it has no data
 /// for is `None`, never zero.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct KeywordMetrics {
     pub keyword: String,
     pub search_volume: Option<i32>,

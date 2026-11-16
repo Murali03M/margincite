@@ -138,6 +138,20 @@ pub async fn enqueue_site_job_if_none(
     Ok(result.rows_affected() == 1)
 }
 
+/// Adds fields to a job's payload, so a retry of the job starts from them.
+pub async fn attach(
+    pool: &sqlx::PgPool,
+    id: Uuid,
+    fields: &serde_json::Value,
+) -> anyhow::Result<()> {
+    sqlx::query("UPDATE jobs SET payload = payload || $2 WHERE id = $1")
+        .bind(id)
+        .bind(fields)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 /// Remembers which crawl a job is running, so a retry of the job reuses it.
 pub async fn attach_crawl(pool: &sqlx::PgPool, id: Uuid, crawl_id: Uuid) -> anyhow::Result<()> {
     sqlx::query("UPDATE jobs SET payload = payload || $2 WHERE id = $1")
