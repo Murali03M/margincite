@@ -121,6 +121,42 @@ fn date_and_author_are_needed_on_long_inner_pages_only() {
     assert_eq!(only(&found, "author_missing").len(), 1);
 }
 
+/// The crawler stores pages listed in the sitemap at depth 0, like the home
+/// page. They are still inner pages.
+#[test]
+fn a_long_sitemap_page_at_depth_0_is_not_the_home_page() {
+    let from_sitemap = PageView {
+        depth: 0,
+        ..with_facts(A, |f| {
+            f.published = None;
+            f.author = None;
+        })
+    };
+    let found = run(&context(vec![from_sitemap]));
+    assert_eq!(only(&found, "date_missing").len(), 1);
+    assert_eq!(only(&found, "author_missing").len(), 1);
+}
+
+#[test]
+fn the_home_page_is_known_by_its_address_with_or_without_www_or_a_slash() {
+    let ctx = context(vec![]);
+    for url in [
+        "https://example.com/",
+        "https://example.com",
+        "https://www.example.com/",
+        "http://www.example.com",
+    ] {
+        assert!(ctx.is_home(&healthy(url)), "{url}");
+    }
+    for url in [
+        "https://example.com/pricing",
+        "https://blog.example.com/",
+        "https://example.org/",
+    ] {
+        assert!(!ctx.is_home(&healthy(url)), "{url}");
+    }
+}
+
 #[test]
 fn a_modified_date_counts_as_a_date() {
     let page = with_facts(A, |f| {

@@ -59,6 +59,20 @@ async fn the_home_page_and_the_four_shallowest_pages_are_tested(pool: PgPool) {
     assert_eq!(rows(&w).await.len(), 5);
 }
 
+/// Pages listed in the sitemap are stored at depth 0, like the home page.
+#[sqlx::test]
+async fn pages_found_through_the_sitemap_are_tested_too(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    many_pages(&w, 3).await;
+    for n in 1..=3 {
+        set_depth(&w, &page(n), 0).await;
+    }
+    w.mock_speed_for_all(lab(0.8, 1800.0, 0.02, 120.0)).await;
+    run(&w).await;
+    let asked: Vec<String> = w.speed_requests().await.into_iter().map(|r| r.0).collect();
+    assert_eq!(asked, vec![HOME, &page(1), &page(2), &page(3)]);
+}
+
 #[sqlx::test]
 async fn pages_with_the_most_impressions_come_first_when_search_console_has_data(pool: PgPool) {
     let w = GoogleWorld::new(pool).await;

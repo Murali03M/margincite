@@ -240,9 +240,22 @@ pub struct CrawlContext {
 }
 
 impl CrawlContext {
+    /// The page at the site's own address. Depth cannot tell: pages listed in
+    /// the sitemap are stored at depth 0 as well. `www.`, the scheme and a
+    /// trailing slash are ignored, since a site often redirects between them.
     pub fn is_home(&self, page: &PageView) -> bool {
-        page.depth == 0 || page.url == self.root.as_str()
+        let Ok(url) = Url::parse(&page.url) else {
+            return false;
+        };
+        url.query().is_none()
+            && bare_host(&url) == bare_host(&self.root)
+            && url.path().trim_end_matches('/') == self.root.path().trim_end_matches('/')
     }
+}
+
+fn bare_host(url: &Url) -> String {
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    host.strip_prefix("www.").unwrap_or(&host).to_string()
 }
 
 #[derive(Debug, Clone, PartialEq)]

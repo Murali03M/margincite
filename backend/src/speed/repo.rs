@@ -177,7 +177,7 @@ pub async fn pages_to_test(
            AND c.id = (SELECT id FROM crawls WHERE workspace_id = $1 AND site_id = $2
                        AND status = 'completed' ORDER BY created_at DESC LIMIT 1)
            AND p.fetch_error IS NULL AND p.status_code = 200
-           AND p.content_type ILIKE '%html%' AND p.depth > 0 AND p.url <> $3
+           AND p.content_type ILIKE '%html%' AND p.url <> $3
          ORDER BY COALESCE(s.seen, 0) DESC, p.depth, p.url
          LIMIT $4",
     )
