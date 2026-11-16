@@ -30,6 +30,10 @@ async fn nothing_is_saved_by_default(pool: PgPool) {
     assert_eq!(claude["model"], "claude-opus-5-5");
     assert_eq!(claude["default_model"], "claude-opus-5-5");
     assert_eq!(data["google"]["source"], "none");
+    assert_eq!(
+        data["google"]["redirect_uri"],
+        "http://localhost:5174/api/v1/oauth/google/callback"
+    );
     assert_eq!(data["dataforseo"]["login_set"], false);
     assert_eq!(data["pagespeed"]["key_set"], false);
     assert_eq!(

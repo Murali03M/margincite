@@ -18,6 +18,7 @@ use crate::auth::Principal;
 use crate::config::{provider_spec, PROVIDERS};
 use crate::envelope::Envelope;
 use crate::error::AppError;
+use crate::integrations::google::oauth;
 use crate::request::{Body, Params};
 use crate::secrets::Secrets;
 use crate::usage;
@@ -171,6 +172,9 @@ struct GoogleOut {
     client_id_set: bool,
     client_secret_set: bool,
     source: Source,
+    /// The address Google sends people back to, exactly as this server sends
+    /// it. Register this one with the OAuth client. Not a secret.
+    redirect_uri: String,
 }
 
 #[derive(Serialize)]
@@ -233,12 +237,13 @@ fn provider_out(
     }
 }
 
-fn google_out(saved: &Saved) -> GoogleOut {
+fn google_out(saved: &Saved, state: &AppState) -> GoogleOut {
     let (credentials, source) = saved.google();
     GoogleOut {
         client_id_set: credentials.is_some(),
         client_secret_set: credentials.is_some(),
         source,
+        redirect_uri: oauth::redirect_uri(&state.config.public_base_url),
     }
 }
 
@@ -289,7 +294,7 @@ async fn show(State(state): State<AppState>, principal: Principal) -> Reply<Sett
         .collect();
     Ok(Json(Envelope::ok(SettingsOut {
         providers,
-        google: google_out(&saved),
+        google: google_out(&saved, &state),
         dataforseo: dataforseo_out(&saved, statuses.get(super::DATAFORSEO)),
         pagespeed: pagespeed_out(&saved),
         crawler: crawler_out(&saved),
@@ -398,7 +403,7 @@ struct GoogleBody {
 
 async fn google_state(state: &AppState, ws: Uuid) -> Reply<GoogleOut> {
     let saved = resolve::load(&state.pool, &state.config, ws).await?;
-    Ok(Json(Envelope::ok(google_out(&saved))))
+    Ok(Json(Envelope::ok(google_out(&saved, &state))))
 }
 
 async fn put_google(
