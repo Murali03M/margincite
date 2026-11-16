@@ -2,11 +2,9 @@
 //! response here carries one, whole or in part, and request bodies are read
 //! by hand so a malformed body is never quoted back.
 
-use axum::body::Bytes;
-use axum::extract::{FromRequest, Path, Query, Request, State};
+use axum::extract::{Path, State};
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
-use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -20,6 +18,7 @@ use crate::auth::Principal;
 use crate::config::{provider_spec, PROVIDERS};
 use crate::envelope::Envelope;
 use crate::error::AppError;
+use crate::request::{Body, Params};
 use crate::secrets::Secrets;
 use crate::usage;
 use crate::AppState;
@@ -27,7 +26,6 @@ use crate::AppState;
 const MAX_SECRET_CHARS: usize = 512;
 const MAX_MODEL_CHARS: usize = 100;
 const MAX_CONTACT_CHARS: usize = 200;
-const BAD_BODY: &str = "The request could not be read. Check the fields and try again.";
 const NO_SECRET_KEY: &str =
     "Secrets cannot be saved because the server has no secret key yet. Restart the server to create one.";
 
@@ -60,23 +58,6 @@ pub fn routes() -> Router<AppState> {
             put(put_crawler).delete(delete_crawler),
         )
         .route("/api/v1/usage", get(usage_list))
-}
-
-/// A JSON body that is parsed here, so a failure says nothing about what was
-/// sent.
-struct Body<T>(T);
-
-impl<T: DeserializeOwned> FromRequest<AppState> for Body<T> {
-    type Rejection = AppError;
-
-    async fn from_request(req: Request, state: &AppState) -> Result<Self, Self::Rejection> {
-        let bytes = Bytes::from_request(req, state)
-            .await
-            .map_err(|_| AppError::Invalid(BAD_BODY.into()))?;
-        serde_json::from_slice(&bytes)
-            .map(Body)
-            .map_err(|_| AppError::Invalid(BAD_BODY.into()))
-    }
 }
 
 fn invalid(message: &str) -> AppError {
@@ -617,7 +598,7 @@ struct UsageQuery {
 async fn usage_list(
     State(state): State<AppState>,
     principal: Principal,
-    Query(query): Query<UsageQuery>,
+    Params(query): Params<UsageQuery>,
 ) -> Reply<Vec<usage::Day>> {
     let days = query.days.unwrap_or(30).clamp(1, 365);
     Ok(Json(Envelope::ok(

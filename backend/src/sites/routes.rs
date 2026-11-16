@@ -11,6 +11,7 @@ use super::scope::SiteScope;
 use crate::auth::Principal;
 use crate::envelope::Envelope;
 use crate::error::AppError;
+use crate::request::Body;
 use crate::AppState;
 
 /// Sites one workspace may hold.
@@ -154,7 +155,7 @@ async fn put_settings(
     State(state): State<AppState>,
     principal: Principal,
     Path(id): Path<Uuid>,
-    Json(body): Json<SettingsBody>,
+    Body(body): Body<SettingsBody>,
 ) -> Result<Json<Envelope<SettingsOut>>, AppError> {
     let change = checked_change(body)?;
     let ws = principal.workspace_id;

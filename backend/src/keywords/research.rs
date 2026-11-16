@@ -14,6 +14,7 @@ use super::volumes::{self, USAGE_SOURCE};
 use crate::auth::Principal;
 use crate::envelope::Envelope;
 use crate::error::AppError;
+use crate::request::Body;
 use crate::integrations::dataforseo::keywords::{fits, KeywordMetrics};
 use crate::integrations::dataforseo::{locations, pricing, Credentials};
 use crate::settings::resolve;
@@ -117,7 +118,7 @@ async fn find_ideas(
     State(state): State<AppState>,
     principal: Principal,
     Path(site_id): Path<Uuid>,
-    Json(body): Json<IdeasBody>,
+    Body(body): Body<IdeasBody>,
 ) -> Result<Json<Envelope<Ideas>>, AppError> {
     let ws = principal.workspace_id;
     let place = sites::get_settings(&state.pool, ws, site_id).await?;

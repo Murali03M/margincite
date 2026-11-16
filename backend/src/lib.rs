@@ -16,6 +16,7 @@ pub mod jobs;
 pub mod keywords;
 pub mod metrics;
 pub mod rankings;
+pub mod request;
 pub mod secrets;
 pub mod settings;
 pub mod sites;
