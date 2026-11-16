@@ -83,7 +83,10 @@ async fn a_site_whose_every_test_failed_shows_no_number(pool: PgPool) {
     seed(&w, HOME, None, Some("It failed.")).await;
     let speed = metrics(&w).await;
     assert!(speed["performance"].is_null());
-    assert!(speed["reason"].is_string());
+    assert_eq!(
+        speed["reason"],
+        "Page speed could not be measured on the last check. Open Page speed to see why."
+    );
 }
 
 #[sqlx::test]
