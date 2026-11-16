@@ -78,7 +78,7 @@ export function buildTiles(siteId: string, m: Metrics): Tile[] {
 			caption: "Mobile score from Google PageSpeed (an estimate)",
 			source: "From Google PageSpeed Insights: a simulated mobile test of your home page and a few busy pages. Treat it as an estimate.",
 			reason: speed.reason,
-			fix: speed.performance === null ? { to: `${base}/checks`, label: "Open Checks" } : null,
+			fix: speed.performance === null ? { to: `${base}/checks#page-speed`, label: "Open Page speed" } : null,
 		}),
 		tile({
 			label: "Visibility",

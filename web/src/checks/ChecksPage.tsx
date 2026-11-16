@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useAllSuggestions, useChecks } from "../api/hooks";
 import type { Category, CheckRow, CheckStatus } from "../api/types";
@@ -92,13 +92,21 @@ function ChecksList() {
 	);
 }
 
-/** Every check, grouped by category: passed, failed (linking to its suggestion) and not run (with why), then page speed. */
+/** The address a link uses to open this screen with page speed on top. */
+const SPEED_FIRST = "#page-speed";
+
+/**
+ * Every check, grouped by category: passed, failed (linking to its suggestion) and not run (with why), then page speed.
+ * Opened at `#page-speed`, page speed comes first, so a link that says "Open Page speed" lands on it.
+ */
 export function ChecksPage() {
 	const { id = "" } = useParams();
+	const speedFirst = useLocation().hash === SPEED_FIRST;
 	return (
 		<div className="grid gap-6">
+			{speedFirst && <SpeedPanel siteId={id} />}
 			<ChecksList />
-			<SpeedPanel siteId={id} />
+			{!speedFirst && <SpeedPanel siteId={id} />}
 		</div>
 	);
 }

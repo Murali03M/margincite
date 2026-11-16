@@ -113,3 +113,19 @@ test("the daily limit message is shown", async () => {
 	await userEvent.click(await screen.findByRole("button", { name: "Check page speed" }));
 	expect(await screen.findByText("You have used all 5 speed checks for today.")).toBeInTheDocument();
 });
+
+test("opening the checks screen at #page-speed puts page speed above the checks", async () => {
+	mockSpeed(speedReport());
+	renderApp("/sites/s1/checks#page-speed");
+	const speed = await screen.findByRole("region", { name: "Page speed" });
+	const technical = await screen.findByRole("heading", { name: "Technical" });
+	expect(speed.compareDocumentPosition(technical) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("without the #page-speed address the checks come first", async () => {
+	mockSpeed(speedReport());
+	renderApp("/sites/s1/checks");
+	const speed = await screen.findByRole("region", { name: "Page speed" });
+	const technical = await screen.findByRole("heading", { name: "Technical" });
+	expect(technical.compareDocumentPosition(speed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

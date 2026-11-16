@@ -66,7 +66,7 @@ export function CheckControl({ label, working, start, watch, checkedAt, lastRun 
 			)}
 			{watch.failure && (
 				<p role="alert" className="notice">
-					The check stopped: {watch.failure}
+					The last check reported: {watch.failure}
 				</p>
 			)}
 			{watch.watching && (

@@ -266,6 +266,18 @@ test("the run that was there before the click does not end the watch, a queued n
 	expect(screen.queryByRole("alert")).toBeNull();
 });
 
+test("a finished run with a note shows the note without calling it a stop", async () => {
+	const state = mockRankings(rankings({ last_run: RUN_BEFORE }));
+	state.onPost = () => {
+		state.data = rankings({ last_run: { id: "r2", status: "completed", error: "1 of 2 keywords could not be checked.", finished_at: "2026-11-15T08:00:00Z" } });
+		return undefined;
+	};
+	renderRankings(20);
+	await userEvent.click(await screen.findByRole("button", { name: "Check now" }));
+	expect(await screen.findByText("The last check reported: 1 of 2 keywords could not be checked.")).toBeInTheDocument();
+	expect(screen.queryByText(/stopped/i)).toBeNull();
+});
+
 test("without last_run an older backend is still followed by the check date", async () => {
 	const state = mockRankings(rankings());
 	state.onPost = () => {

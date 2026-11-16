@@ -71,7 +71,7 @@ test("a number that cannot be shown says n/a with its reason and a link to fix i
 	expect(tile("Rankings")).toHaveTextContent("Add search data in Settings to track rankings.");
 	expect(within(tile("Rankings")).getByRole("link")).toHaveAttribute("href", "/sites/s1/rankings");
 	expect(tile("Page speed")).toHaveTextContent("Page speed has not been checked yet.");
-	expect(within(tile("Page speed")).getByRole("link")).toHaveAttribute("href", "/sites/s1/checks");
+	expect(within(tile("Page speed")).getByRole("link", { name: /^Open Page speed/ })).toHaveAttribute("href", "/sites/s1/checks#page-speed");
 });
 
 test("visibility with keywords but no Search Console points to Connections", async () => {
