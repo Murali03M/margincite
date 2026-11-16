@@ -29,7 +29,6 @@ time = { version = "0.3.55", features = ["serde", "serde-well-known", "formattin
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "signal", "time", "sync", "io-util", "net"] }
 tokio-util = { version = "0.7.20", features = ["rt"] }
 tower = { version = "0.5.3", features = ["util", "limit"] }
-tower-http = { version = "0.7.1", features = ["trace", "timeout"] }
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
 url = { version = "2.5.8", features = ["serde"] }
