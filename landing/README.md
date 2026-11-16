@@ -2,7 +2,7 @@
 
 The public marketing page for Margincite. It is a static site: the build renders the page to complete HTML, so every word is present before JavaScript runs. It does not depend on the backend.
 
-Do not deploy it publicly before the phase 1 app exists. The copy describes that app as working.
+It is published with GitHub Pages by `.github/workflows/landing-pages.yml` on every push to `main` that changes `landing/` or `shared/`.
 
 ## On this machine
 
@@ -32,8 +32,13 @@ Unit tests run with two workers because the machine is shared. Add a path to run
 |---|---|---|
 | `SITE_URL` | build | The public address, for the canonical link, sitemap and robots.txt. Must start with `http://` or `https://`. Defaults to `https://margincite.com`. |
 | `VITE_EARLY_ACCESS_ENDPOINT` | build | Where the early-access form posts. Must be an `https` address. Without it the form answers "Sign-up is not connected yet." and the build prints a warning. |
+| `BASE_PATH` | build | The path the page is served under, ending in `/`. Defaults to `/`. The GitHub Pages workflow sets it to `/margincite/`. |
 
 The endpoint must accept a JSON `POST` of `{ "email": "…" }` with `Accept: application/json` and answer with a 2xx status. Formspree works this way. Without JavaScript the form posts to the same address as a normal form.
+
+## Publishing
+
+In the repository's **Settings > Pages**, set **Source** to **GitHub Actions**. The workflow then tests, builds and publishes the page. To collect early-access sign-ups, add a repository variable `EARLY_ACCESS_ENDPOINT` under **Settings > Secrets and variables > Actions > Variables** and run the workflow again.
 
 ## Where things are
 

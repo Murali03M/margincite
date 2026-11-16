@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { FinishSymbol } from "./symbols";
 import { content, type ErrorReason } from "../content";
 import { submitEarlyAccess } from "../lib/earlyAccess";
+import { asset } from "../asset";
 
 type Status =
 	| { kind: "idle" }
@@ -101,7 +102,7 @@ export function Cta({
 			id="early-access"
 			className="on-course contours bg-course py-24 text-white md:py-32"
 			style={{
-				["--contour-image" as string]: "url(/map/contours-white.svg)",
+				["--contour-image" as string]: `url(${asset("map/contours-white.svg")})`,
 				["--contour-strength" as string]: 0.2,
 				["--contour-shift" as string]: "62% 78%",
 			}}

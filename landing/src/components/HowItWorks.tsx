@@ -1,5 +1,6 @@
 import { ControlSymbol, FinishSymbol, StartSymbol } from "./symbols";
 import { content } from "../content";
+import { asset } from "../asset";
 
 const how = content.how;
 
@@ -12,7 +13,7 @@ export function HowItWorks() {
 			id="how"
 			className="contours border-y-2 border-course py-24 md:py-32"
 			style={{
-				["--contour-image" as string]: "url(/map/contours-brown.svg)",
+				["--contour-image" as string]: `url(${asset("map/contours-brown.svg")})`,
 				["--contour-strength" as string]: 0.16,
 				["--contour-shift" as string]: "84% 12%",
 			}}

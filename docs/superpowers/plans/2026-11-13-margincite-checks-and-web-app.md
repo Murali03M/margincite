@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Backend commands start with `export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"` and `export DATABASE_URL=postgres://murali@127.0.0.1:5432/margincite_dev`. Web commands start with `export PATH="/opt/homebrew/bin:$PATH"`.
+- Backend commands start with `export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:$PATH"` and `export DATABASE_URL=postgres://localhost/margincite_dev`. Web commands start with `export PATH="/opt/homebrew/bin:$PATH"`.
 - 16 GB of RAM shared by many sessions: `CARGO_BUILD_JOBS=4`, `--test-threads=4`, Vitest with `--maxWorkers=2`, and always a test filter while working.
 - Never run `rustup update`. The toolchain is pinned in `backend/rust-toolchain.toml`.
 - Use only the `margincite_dev` database and the temporary ones `sqlx::test` makes. Never touch any other database on this machine.

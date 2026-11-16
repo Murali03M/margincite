@@ -8,6 +8,8 @@ Margincite checks a website for three things and tells you what to fix:
 
 You add a site, it crawls the pages, runs the checks, and gives a ranked list of suggestions. Each suggestion says what was found, why it matters and how to fix it. You run it on your own machine with your own provider keys.
 
+Website: https://murali03m.github.io/margincite/
+
 **Status: early.** It works end to end on a local machine. Sign-in is a development token, so do not put an instance on the open internet yet. See `SECURITY.md`.
 
 ## What it does

@@ -1,4 +1,5 @@
 import { content } from "../content";
+import { asset } from "../asset";
 
 /**
  * The hero illustration: an example site drawn as terrain, with the first
@@ -179,7 +180,7 @@ export function CourseMap({ viewBox, tags = false, labelSize = 21, className }: 
 			role="img"
 			aria-label={`${content.hero.mapLabel} ${fixes}.`}
 		>
-			<image href="/map/terrain.svg" width="1600" height="900" />
+			<image href={asset("map/terrain.svg")} width="1600" height="900" />
 
 			<g
 				fontFamily="var(--font-body)"
