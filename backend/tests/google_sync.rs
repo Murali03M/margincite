@@ -357,7 +357,11 @@ async fn invalid_client_blames_the_server_credentials_not_the_connection(pool: P
     assert!(error.contains("GOOGLE_CLIENT_ID") && error.contains("GOOGLE_CLIENT_SECRET"));
     assert!(!error.contains("invalid_client"));
     assert_eq!(w.count("search_rows").await, 1);
-    assert_eq!(w.count("jobs").await, 1, "the next daily sync is still queued");
+    assert_eq!(
+        w.count("jobs").await,
+        1,
+        "the next daily sync is still queued"
+    );
 }
 
 #[sqlx::test]

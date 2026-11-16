@@ -167,7 +167,8 @@ impl EngineFactory {
         config: &crate::config::Config,
         workspace_id: uuid::Uuid,
     ) -> Result<Engines, crate::error::AppError> {
-        let settings = crate::settings::resolve::engine_settings(pool, config, workspace_id).await?;
+        let settings =
+            crate::settings::resolve::engine_settings(pool, config, workspace_id).await?;
         Ok(Engines::new(&settings, &self.bases, self.timeout))
     }
 }

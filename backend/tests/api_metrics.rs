@@ -360,7 +360,13 @@ async fn a_fully_connected_site_returns_every_number(pool: PgPool) {
     assert_eq!(data["visibility"]["percent"], 100.0);
     assert_eq!(data["organic"]["clicks"], 10);
     assert_eq!(data["backlinks"]["total"], 7);
-    for block in ["site_health", "ai_visibility", "visibility", "organic", "backlinks"] {
+    for block in [
+        "site_health",
+        "ai_visibility",
+        "visibility",
+        "organic",
+        "backlinks",
+    ] {
         assert!(data[block]["reason"].is_null(), "{block}: {}", data[block]);
     }
 }

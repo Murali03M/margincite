@@ -26,7 +26,10 @@ async fn lane_takes(pool: &PgPool, lane_index: usize) -> Vec<String> {
             .unwrap();
     }
     let mut took = Vec::new();
-    while let Some(job) = queue::claim_in(pool, "t", lanes()[lane_index]).await.unwrap() {
+    while let Some(job) = queue::claim_in(pool, "t", lanes()[lane_index])
+        .await
+        .unwrap()
+    {
         took.push(job.kind);
     }
     took.sort();
