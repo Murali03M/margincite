@@ -66,6 +66,28 @@ async fn field_data_is_preferred_and_flagged() {
 }
 
 #[tokio::test]
+async fn site_wide_field_data_is_not_read_as_this_pages() {
+    let mut body = with_field(lab(json!(0.9)));
+    body["loadingExperience"]["origin_fallback"] = json!(true);
+    let (_server, client) = serve(200, body).await;
+    let found = client.measure(PAGE, None).await.unwrap();
+    assert!(!found.field_data);
+    assert_eq!(found.lcp_ms, Some(3100));
+    assert_eq!(found.cls, Some(0.0834));
+    assert_eq!(found.inp_ms, None);
+}
+
+#[tokio::test]
+async fn a_page_with_its_own_field_data_says_so_even_when_the_fallback_flag_is_false() {
+    let mut body = with_field(lab(json!(0.9)));
+    body["loadingExperience"]["origin_fallback"] = json!(false);
+    let (_server, client) = serve(200, body).await;
+    let found = client.measure(PAGE, None).await.unwrap();
+    assert!(found.field_data);
+    assert_eq!(found.lcp_ms, Some(2400));
+}
+
+#[tokio::test]
 async fn a_missing_score_is_unknown_not_zero() {
     let (_server, client) = serve(200, lab(Value::Null)).await;
     let found = client.measure(PAGE, None).await.unwrap();

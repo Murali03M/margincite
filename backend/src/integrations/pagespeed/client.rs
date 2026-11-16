@@ -172,8 +172,16 @@ fn rounded(value: Option<f64>) -> Option<i32> {
         .map(|number| number.round().min(f64::from(i32::MAX)) as i32)
 }
 
-/// The percentile of one field metric, when Chrome UX Report has it.
+/// The percentile of one field metric, when Chrome UX Report has it for this
+/// page. When Google fell back to the whole site's numbers
+/// (`origin_fallback`), they are not this page's and read as missing.
 fn field(value: &Value, name: &str) -> Option<f64> {
+    let fallback = value
+        .pointer("/loadingExperience/origin_fallback")
+        .and_then(Value::as_bool);
+    if fallback == Some(true) {
+        return None;
+    }
     number_at(value, &["loadingExperience", "metrics", name, "percentile"])?.as_f64()
 }
 
