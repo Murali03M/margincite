@@ -163,8 +163,92 @@ async fn a_failed_test_keeps_the_last_good_numbers_and_never_shows_a_zero(pool: 
     assert_eq!(new["lcp_ms"], 2200);
     assert_eq!(new["error"], "PageSpeed could not test this page.");
     assert!(old["error"].is_null());
-    // The date is still when the numbers were measured.
-    assert_eq!(before["data"]["checked_at"], after["data"]["checked_at"]);
+    // The date moves to the newest attempt, even though it failed.
+    let at = |body: &Value| {
+        time::OffsetDateTime::parse(
+            body["data"]["checked_at"].as_str().unwrap(),
+            &time::format_description::well_known::Rfc3339,
+        )
+        .unwrap()
+    };
+    assert!(at(&after) > at(&before));
+}
+
+#[sqlx::test]
+async fn a_run_where_every_page_fails_still_moves_the_date(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    sqlx::query(
+        "INSERT INTO speed_results (workspace_id, site_id, url, strategy, performance, error)
+         VALUES ($1, $2, $3, 'mobile', 70, NULL)",
+    )
+    .bind(w.workspace_id)
+    .bind(w.site_id)
+    .bind(HOME)
+    .execute(&w.pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE speed_results SET checked_at = now() - interval '3 days'")
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    w.mock_speed(HOME, 500, json!({})).await;
+    run(&w).await;
+    let (_, body) = w.get(&w.speed_path("")).await;
+    let checked: String = body["data"]["checked_at"].as_str().unwrap().to_string();
+    let newest: bool = sqlx::query_scalar(
+        "SELECT bool_and(attempted_at > now() - interval '1 minute') FROM speed_results",
+    )
+    .fetch_one(&w.pool)
+    .await
+    .unwrap();
+    assert!(newest, "{checked}");
+    assert!(checked.starts_with(&time::OffsetDateTime::now_utc().date().to_string()));
+    assert_eq!(body["data"]["pages"][0]["performance"], 70);
+}
+
+#[sqlx::test]
+async fn pages_that_drop_out_of_the_tested_set_are_removed_after_the_run(pool: PgPool) {
+    let w = GoogleWorld::new(pool).await;
+    many_pages(&w, 2).await;
+    for url in ["https://example.com/gone", "https://example.com/also-gone"] {
+        sqlx::query(
+            "INSERT INTO speed_results (workspace_id, site_id, url, strategy, performance)
+             VALUES ($1, $2, $3, 'mobile', 20)",
+        )
+        .bind(w.workspace_id)
+        .bind(w.site_id)
+        .bind(url)
+        .execute(&w.pool)
+        .await
+        .unwrap();
+    }
+    w.mock_speed_for_all(lab(0.8, 1800.0, 0.02, 120.0)).await;
+    run(&w).await;
+    let urls: Vec<String> = rows(&w).await.into_iter().map(|r| r.0).collect();
+    assert_eq!(urls, vec![HOME.to_string(), page(1), page(2)]);
+}
+
+#[sqlx::test]
+async fn another_sites_results_are_left_alone_by_the_cleanup(pool: PgPool) {
+    let w = GoogleWorld::new(pool.clone()).await;
+    let other = common::google::add_site(&pool, w.workspace_id, "https://other.example/").await;
+    sqlx::query(
+        "INSERT INTO speed_results (workspace_id, site_id, url, strategy, performance)
+         VALUES ($1, $2, 'https://other.example/', 'mobile', 50)",
+    )
+    .bind(w.workspace_id)
+    .bind(other)
+    .execute(&pool)
+    .await
+    .unwrap();
+    w.mock_speed_for_all(lab(0.8, 1800.0, 0.02, 120.0)).await;
+    run(&w).await;
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM speed_results WHERE site_id = $1")
+        .bind(other)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 1);
 }
 
 #[sqlx::test]

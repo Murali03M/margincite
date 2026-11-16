@@ -1,7 +1,7 @@
 //! Stored page speed results and the daily allowance for manual checks.
 
 use serde::Serialize;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -33,13 +33,55 @@ pub struct PageResult {
     pub tbt_ms: Option<i32>,
     pub field_data: bool,
     pub error: Option<String>,
+    /// When the last attempt was made, good or not.
     #[serde(skip)]
-    pub checked_at: OffsetDateTime,
+    pub attempted_at: OffsetDateTime,
+}
+
+/// What one page's test came to: its numbers, or the plain sentence saying
+/// why there are none.
+pub enum Outcome {
+    Measured(Measurement),
+    Failed(String),
+}
+
+/// Stores a whole run in one transaction: each page's result, then removes
+/// the site's rows for pages that were not tested this time, so a page that
+/// dropped out of the tested set stops counting.
+pub async fn save_run(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    site_id: Uuid,
+    results: &[(String, Outcome)],
+) -> Result<(), AppError> {
+    let mut tx = pool.begin().await.map_err(internal)?;
+    for (url, outcome) in results {
+        match outcome {
+            Outcome::Measured(found) => {
+                save_measurement(&mut tx, workspace_id, site_id, url, found).await?
+            }
+            Outcome::Failed(message) => {
+                save_error(&mut tx, workspace_id, site_id, url, message).await?
+            }
+        }
+    }
+    let tested: Vec<String> = results.iter().map(|(url, _)| url.clone()).collect();
+    sqlx::query(
+        "DELETE FROM speed_results
+         WHERE workspace_id = $1 AND site_id = $2 AND NOT (url = ANY($3))",
+    )
+    .bind(workspace_id)
+    .bind(site_id)
+    .bind(&tested)
+    .execute(&mut *tx)
+    .await
+    .map_err(internal)?;
+    tx.commit().await.map_err(internal)
 }
 
 /// A good test replaces the page's numbers and clears its error.
-pub async fn save_measurement(
-    pool: &PgPool,
+async fn save_measurement(
+    conn: &mut PgConnection,
     workspace_id: Uuid,
     site_id: Uuid,
     url: &str,
@@ -48,12 +90,12 @@ pub async fn save_measurement(
     sqlx::query(
         "INSERT INTO speed_results
              (workspace_id, site_id, url, strategy, performance, lcp_ms, cls, inp_ms, tbt_ms,
-              field_data, error, checked_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, now())
+              field_data, error, checked_at, attempted_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, now(), now())
          ON CONFLICT (site_id, url, strategy) DO UPDATE SET
              performance = excluded.performance, lcp_ms = excluded.lcp_ms, cls = excluded.cls,
              inp_ms = excluded.inp_ms, tbt_ms = excluded.tbt_ms, field_data = excluded.field_data,
-             error = NULL, checked_at = now()",
+             error = NULL, checked_at = now(), attempted_at = now()",
     )
     .bind(workspace_id)
     .bind(site_id)
@@ -65,15 +107,16 @@ pub async fn save_measurement(
     .bind(found.inp_ms)
     .bind(found.tbt_ms)
     .bind(found.field_data)
-    .execute(pool)
+    .execute(conn)
     .await
     .map_err(internal)?;
     Ok(())
 }
 
-/// A failed test records why and keeps the last good numbers and their date.
-pub async fn save_error(
-    pool: &PgPool,
+/// A failed test records why and when, and keeps the last good numbers and
+/// the date they were measured.
+async fn save_error(
+    conn: &mut PgConnection,
     workspace_id: Uuid,
     site_id: Uuid,
     url: &str,
@@ -82,14 +125,15 @@ pub async fn save_error(
     sqlx::query(
         "INSERT INTO speed_results (workspace_id, site_id, url, strategy, field_data, error)
          VALUES ($1, $2, $3, $4, false, $5)
-         ON CONFLICT (site_id, url, strategy) DO UPDATE SET error = excluded.error",
+         ON CONFLICT (site_id, url, strategy)
+         DO UPDATE SET error = excluded.error, attempted_at = now()",
     )
     .bind(workspace_id)
     .bind(site_id)
     .bind(url)
     .bind(STRATEGY)
     .bind(message)
-    .execute(pool)
+    .execute(conn)
     .await
     .map_err(internal)?;
     Ok(())
@@ -103,7 +147,7 @@ pub async fn list(
     root_url: &str,
 ) -> Result<Vec<PageResult>, AppError> {
     sqlx::query_as(
-        "SELECT url, strategy, performance, lcp_ms, cls, inp_ms, tbt_ms, field_data, error, checked_at
+        "SELECT url, strategy, performance, lcp_ms, cls, inp_ms, tbt_ms, field_data, error, attempted_at
          FROM speed_results WHERE workspace_id = $1 AND site_id = $2
          ORDER BY (url = $3) DESC, url",
     )

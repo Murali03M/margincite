@@ -25,7 +25,8 @@ pub fn routes() -> Router<AppState> {
 
 #[derive(Serialize)]
 struct Speed {
-    /// When the newest result was measured, `null` before the first test.
+    /// When the newest test was attempted, worked or not; `null` before the
+    /// first one.
     #[serde(with = "time::serde::rfc3339::option")]
     checked_at: Option<OffsetDateTime>,
     pages: Vec<PageResult>,
@@ -39,7 +40,7 @@ async fn speed(
     let ws = principal.workspace_id;
     let site = sites::get(&state.pool, ws, site_id).await?;
     let pages = repo::list(&state.pool, ws, site_id, &site.root_url).await?;
-    let checked_at = pages.iter().map(|page| page.checked_at).max();
+    let checked_at = pages.iter().map(|page| page.attempted_at).max();
     Ok(Json(Envelope::ok(Speed { checked_at, pages })))
 }
 

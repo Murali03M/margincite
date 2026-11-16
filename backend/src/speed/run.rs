@@ -11,7 +11,7 @@ use time::OffsetDateTime;
 use url::Url;
 use uuid::Uuid;
 
-use super::repo;
+use super::repo::{self, Outcome};
 use crate::config::Config;
 use crate::error::AppError;
 use crate::integrations::pagespeed::PageSpeedClient;
@@ -106,7 +106,8 @@ fn belongs_to(site: &Site, address: &str) -> bool {
     scope.contains(&url)
 }
 
-/// Tests the site's pages and re-runs the checks on the latest crawl.
+/// Tests the site's pages, stores every result together with the removal of
+/// pages no longer tested, and re-runs the checks on the latest crawl.
 pub async fn run_site(
     pool: &PgPool,
     config: &Config,
@@ -121,18 +122,23 @@ pub async fn run_site(
     };
     let key = crate::settings::resolve::pagespeed_key(pool, config, workspace_id).await?;
     let pages = repo::pages_to_test(pool, workspace_id, site_id, &site.root_url).await?;
+    let mut results = Vec::new();
     for page in pages.iter().filter(|page| belongs_to(&site, page)) {
         let outcome = client.measure(page, key.as_deref()).await;
         crate::usage::record_quietly(pool, workspace_id, USAGE_SOURCE, USAGE_KIND, 1, Some(0.0))
             .await;
-        match outcome {
-            Ok(found) => repo::save_measurement(pool, workspace_id, site_id, page, &found).await?,
-            Err(err) => {
-                tracing::warn!(%site_id, "a page could not be tested by PageSpeed");
-                repo::save_error(pool, workspace_id, site_id, page, &err.to_string()).await?;
-            }
-        }
+        results.push((
+            page.clone(),
+            match outcome {
+                Ok(found) => Outcome::Measured(found),
+                Err(err) => {
+                    tracing::warn!(%site_id, "a page could not be tested by PageSpeed");
+                    Outcome::Failed(err.to_string())
+                }
+            },
+        ));
     }
+    repo::save_run(pool, workspace_id, site_id, &results).await?;
     crate::integrations::google::sync::refresh_checks(pool, workspace_id, site_id).await;
     Ok(())
 }
