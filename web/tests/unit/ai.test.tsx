@@ -378,3 +378,8 @@ test("an answer that fails to load shows the error with retry", async () => {
 	await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 	expect(await screen.findByRole("heading", { name: "What is the best map maker?" })).toBeInTheDocument();
 });
+
+test("the engines are listed in the order the API lists them", async () => {
+	const { ENGINES } = await import("../../src/ai/engines");
+	expect(ENGINES.map((engine) => engine.id)).toEqual(["claude", "chatgpt", "grok", "gemini", "perplexity"]);
+});

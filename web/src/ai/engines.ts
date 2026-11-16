@@ -5,8 +5,8 @@ export const ENGINES: { id: EngineId; name: string }[] = [
 	{ id: "claude", name: "Claude" },
 	{ id: "chatgpt", name: "ChatGPT" },
 	{ id: "grok", name: "Grok" },
-	{ id: "perplexity", name: "Perplexity" },
 	{ id: "gemini", name: "Gemini" },
+	{ id: "perplexity", name: "Perplexity" },
 ];
 
 export const engineName = (id: EngineId): string => ENGINES.find((engine) => engine.id === id)?.name ?? id;
