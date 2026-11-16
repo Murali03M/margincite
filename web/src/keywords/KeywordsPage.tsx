@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { useKeywords } from "../api/hooks";
+import { useVolumeStatus } from "../api/researchHooks";
 import type { Keyword, LandingSource } from "../api/types";
 import { CrawledLink } from "../ui/CrawledLink";
 import { formatMoney, formatNumber, titleCase } from "../ui/format";
@@ -41,9 +42,10 @@ function columnsFor(siteId: string): Column<Keyword>[] {
 }
 
 /** Target keywords: add, remove, choose the page each is judged on, and see how they do in search. */
-export function KeywordsPage() {
+export function KeywordsPage({ pollMs }: { pollMs?: number }) {
 	const { id = "" } = useParams();
 	const keywords = useKeywords(id);
+	const volumeFailed = useVolumeStatus(id, false).data?.status === "failed";
 
 	return (
 		<div className="grid gap-6">
@@ -52,7 +54,7 @@ export function KeywordsPage() {
 					<h2 className="text-[15px] font-medium text-ink">Keywords</h2>
 					<p className="mt-0.5 text-xs text-ink-muted">The searches you want to be found for. Up to 50. The next crawl checks them.</p>
 				</div>
-				<RefreshVolumes siteId={id} />
+				<RefreshVolumes siteId={id} pollMs={pollMs} />
 			</div>
 			<KeywordForm siteId={id} />
 			{keywords.isPending && <Loading label="Loading the keywords…" />}
@@ -72,7 +74,7 @@ export function KeywordsPage() {
 							.
 						</p>
 					)}
-					{keywords.data.every((row) => row.search_volume == null) && (
+					{!volumeFailed && keywords.data.every((row) => row.search_volume == null) && (
 						<p className="text-xs leading-relaxed text-ink-muted">
 							Search volume, competition and cost per click come from DataForSEO. Add it in{" "}
 							<Link to="/settings" className="font-medium text-ink">

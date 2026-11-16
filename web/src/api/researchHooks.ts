@@ -8,6 +8,7 @@ import type {
 	SiteSettings,
 	SiteSettingsInput,
 	SpeedReport,
+	VolumeStatus,
 } from "./types";
 
 export const researchKeys = {
@@ -15,6 +16,7 @@ export const researchKeys = {
 	rankings: (siteId: string) => ["rankings", siteId] as const,
 	overviews: (siteId: string) => ["ai-overviews", siteId] as const,
 	speed: (siteId: string) => ["speed", siteId] as const,
+	volumes: (siteId: string) => ["keyword-volumes", siteId] as const,
 };
 
 /** How often a check that was just started is asked whether it has finished. */
@@ -88,11 +90,25 @@ export function useRefreshComputed(siteId: string) {
 
 /* ---- Keyword volumes and ideas ---- */
 
+/** True while a volume refresh is waiting or running on the server. */
+export const volumesBusy = (status: VolumeStatus | undefined): boolean => status?.status === "queued" || status?.status === "running";
+
+/**
+ * Where the last volume refresh stands. While one is in progress it is asked again every few seconds,
+ * unless `poll` is false (the caller has stopped watching, or only wants to read what is known).
+ */
+export function useVolumeStatus(siteId: string, poll = true, pollMs = CHECK_POLL_MS) {
+	return useQuery({
+		queryKey: researchKeys.volumes(siteId),
+		queryFn: async () => (await api<VolumeStatus>(`/sites/${siteId}/keywords/volumes`)).data,
+		refetchInterval: (query) => (poll && volumesBusy(query.state.data) ? pollMs : false),
+	});
+}
+
+/** Asks for fresh volumes. Rejects with the server's 409, 422 and 429 messages. */
 export function useRefreshVolumes(siteId: string) {
-	const client = useQueryClient();
 	return useMutation({
 		mutationFn: async () => (await api<unknown>(`/sites/${siteId}/keywords/volumes`, { method: "POST" })).data,
-		onSuccess: () => void client.invalidateQueries({ queryKey: keys.keywords(siteId) }),
 	});
 }
 

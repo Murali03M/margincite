@@ -32,6 +32,7 @@ export const defaultHandlers = [
 	// The sites list reads these for its first-run guide, and the checks and AI tabs for their panels.
 	http.get("/api/v1/settings", () => ok(settingsReady())),
 	http.get("/api/v1/sites/:id/keywords", () => ok([keyword()])),
+	http.get("/api/v1/sites/:id/keywords/volumes", () => ok({ status: "idle", checked_at: null, error: null })),
 	http.get("/api/v1/sites/:id/settings", () => ok(siteSettings())),
 	http.get("/api/v1/sites/:id/speed", () => ok(speedReport())),
 	http.get("/api/v1/sites/:id/ai-overviews", () => ok([])),

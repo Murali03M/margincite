@@ -1,14 +1,22 @@
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { Route, Routes } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { http } from "msw";
 import { server } from "../mocks/server";
 import { fail, ok } from "../mocks/handlers";
 import { idea, keyword, site, summary } from "../mocks/fixtures";
-import type { Keyword, KeywordIdea } from "../../src/api/types";
-import { renderApp } from "../render";
+import type { Keyword, KeywordIdea, VolumeStatus } from "../../src/api/types";
+import { KeywordsPage } from "../../src/keywords/KeywordsPage";
+import { renderApp, renderAt } from "../render";
 
 function mock(initial: Keyword[], ideas: KeywordIdea[] = []) {
-	const state = { list: initial, volumePosts: 0, seeds: [] as string[], added: [] as string[], ideaReply: null as null | (() => Response) };
+	const state = {
+		list: initial,
+		volumePosts: 0,
+		volumeGets: 0,
+		volume: { status: "idle", checked_at: null, error: null } as VolumeStatus,
+		onVolumePost: null as null | (() => Response | undefined),
+		seeds: [] as string[], added: [] as string[], ideaReply: null as null | (() => Response) };
 	server.use(
 		http.get("/api/v1/sites/s1", () => ok(site())),
 		http.get("/api/v1/sites/s1/summary", () => ok(summary())),
@@ -20,9 +28,13 @@ function mock(initial: Keyword[], ideas: KeywordIdea[] = []) {
 			state.list = [...state.list, added];
 			return ok(added, null, 201);
 		}),
+		http.get("/api/v1/sites/s1/keywords/volumes", () => {
+			state.volumeGets += 1;
+			return ok(state.volume);
+		}),
 		http.post("/api/v1/sites/s1/keywords/volumes", () => {
 			state.volumePosts += 1;
-			return ok({ queued: true }, null, 202);
+			return state.onVolumePost?.() ?? ok({ queued: true }, null, 202);
 		}),
 		http.post("/api/v1/sites/s1/keywords/ideas", async ({ request }) => {
 			const body = (await request.json()) as { seed: string };
@@ -58,12 +70,94 @@ test("without any volumes the screen says where they come from and links to Sett
 	expect(within(note.parentElement as HTMLElement).getByRole("link", { name: "Settings" })).toHaveAttribute("href", "/settings");
 });
 
-test("Refresh volumes asks for new numbers and says they take a minute", async () => {
-	const state = mock([keyword()]);
-	renderApp("/sites/s1/keywords");
+function renderKeywords(pollMs: number) {
+	return renderAt(
+		<Routes>
+			<Route path="/sites/:id/keywords" element={<KeywordsPage pollMs={pollMs} />} />
+		</Routes>,
+		"/sites/s1/keywords",
+	);
+}
+
+test("Refresh volumes shows progress until the status is idle, then the table has the new numbers and no reload is asked for", async () => {
+	const state = mock([keyword({ search_volume: null })]);
+	state.onVolumePost = () => {
+		state.volume = { status: "queued", checked_at: null, error: null };
+		return undefined;
+	};
+	renderKeywords(20);
 	await userEvent.click(await screen.findByRole("button", { name: "Refresh volumes" }));
-	expect(await screen.findByRole("status")).toHaveTextContent(/refreshing/i);
+	expect(await screen.findByRole("status")).toHaveTextContent(/refreshing the search numbers/i);
+	expect(screen.getByRole("progressbar", { name: "Check in progress" })).toBeInTheDocument();
+	expect(screen.queryByText(/reload/i)).toBeNull();
+	state.volume = { status: "running", checked_at: null, error: null };
+	await vi.waitFor(() => expect(state.volumeGets).toBeGreaterThanOrEqual(4));
+	expect(screen.getByRole("progressbar", { name: "Check in progress" })).toBeInTheDocument();
+
+	state.list = [keyword({ search_volume: 2400 })];
+	state.volume = { status: "idle", checked_at: "2026-11-15T09:00:00Z", error: null };
+	await vi.waitFor(() => expect(screen.queryByRole("progressbar", { name: "Check in progress" })).toBeNull());
+	expect(await within(await screen.findByRole("table", { name: "Target keywords" })).findByText("2,400")).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Refresh volumes" })).toBeEnabled();
 	expect(state.volumePosts).toBe(1);
+});
+
+test("Refresh volumes shows the error when the refresh failed", async () => {
+	const state = mock([keyword()]);
+	state.onVolumePost = () => {
+		state.volume = { status: "failed", checked_at: null, error: "DataForSEO says the account is out of credit." };
+		return undefined;
+	};
+	renderKeywords(20);
+	await userEvent.click(await screen.findByRole("button", { name: "Refresh volumes" }));
+	expect(await screen.findByText(/DataForSEO says the account is out of credit\./)).toBeInTheDocument();
+	expect(screen.queryByRole("progressbar")).toBeNull();
+});
+
+test("Refresh volumes says plainly when the daily limit is reached", async () => {
+	const state = mock([keyword()]);
+	state.onVolumePost = () => fail(429, "You have used all 5 volume refreshes for today.");
+	renderKeywords(20);
+	await userEvent.click(await screen.findByRole("button", { name: "Refresh volumes" }));
+	expect(await screen.findByText("You have used all 5 volume refreshes for today.")).toBeInTheDocument();
+	expect(screen.queryByRole("progressbar")).toBeNull();
+});
+
+test("a refresh that already failed shows its error on first render instead of the Add it in Settings hint", async () => {
+	const state = mock([keyword({ search_volume: null })]);
+	state.volume = { status: "failed", checked_at: null, error: "DataForSEO refused the request." };
+	renderKeywords(20);
+	expect(await screen.findByText(/DataForSEO refused the request\./)).toBeInTheDocument();
+	await screen.findByRole("table", { name: "Target keywords" });
+	expect(screen.queryByText(/Add it in/)).toBeNull();
+});
+
+test("a refresh that is already running on first render is followed", async () => {
+	const state = mock([keyword()]);
+	state.volume = { status: "running", checked_at: null, error: null };
+	renderKeywords(20);
+	expect(await screen.findByRole("progressbar", { name: "Check in progress" })).toBeInTheDocument();
+	state.volume = { status: "idle", checked_at: "2026-11-15T09:00:00Z", error: null };
+	await vi.waitFor(() => expect(screen.queryByRole("progressbar")).toBeNull());
+});
+
+test("a refresh that takes too long stops being watched and says it keeps running", async () => {
+	vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval"] });
+	const state = mock([keyword()]);
+	state.onVolumePost = () => {
+		state.volume = { status: "running", checked_at: null, error: null };
+		return undefined;
+	};
+	renderKeywords(60_000);
+	await vi.waitFor(() => expect(screen.getByRole("button", { name: "Refresh volumes" })).toBeInTheDocument());
+	fireEvent.click(screen.getByRole("button", { name: "Refresh volumes" }));
+	await vi.waitFor(() => expect(screen.getByRole("progressbar", { name: "Check in progress" })).toBeInTheDocument());
+	await act(async () => {
+		await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 100);
+	});
+	expect(screen.getByText(/taking longer than usual/i)).toBeInTheDocument();
+	expect(screen.queryByRole("progressbar")).toBeNull();
+	vi.useRealTimers();
 });
 
 test("Refresh volumes shows the server's refusal and a link to Settings", async () => {
